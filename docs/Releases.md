@@ -16,7 +16,7 @@ Available on 20261120. Major changes in this release:
   * It is now possible for standard `G1` commands to move more than 4
     axes simultaneously. Extra axes may be defined at run-time by
     mapping manual_stepper objects to g-code ids.
-  * A new general_cartesian kinematics module supports a wide range of
+  * A new generic_cartesian kinematics module supports a wide range of
     printer hardware via user provided motion formulas.
   * The internal step generation code has been enhanced to better
     utilize multiple host CPU cores. This includes utilizing a thread

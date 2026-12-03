@@ -13,7 +13,7 @@ Disponível em 20261120. Principais alterações nesta versão:
 * Melhorias no processamento cinemático interno e na geração de passos:
    * O planejador de movimento responde mais rápido. Agora ele tenta se manter 1 segundo à frente do hardware da impressora, em vez de 2 segundos.
    * Comandos `G1` padrão podem mover mais de 4 eixos simultaneamente. Eixos adicionais podem ser definidos em tempo de execução associando objetos manual_stepper a identificadores de G-code.
-   * O novo módulo de cinemática general_cartesian aceita vários tipos de hardware por meio de fórmulas de movimento definidas pelo usuário.
+   * O novo módulo de cinemática generic_cartesian aceita vários tipos de hardware por meio de fórmulas de movimento definidas pelo usuário.
    * A geração de passos aproveita melhor os múltiplos núcleos do host, com uma thread por motor de passo, bloqueios mais granulares, nomes de threads visíveis ao sistema operacional e threads em segundo plano para leitura de arquivos.
    * O referenciamento de manual_stepper responde mais rápido e não precisa mais aguardar o fim do movimento para processar os próximos.
 * Melhorias no código interno de sondagem da mesa:
