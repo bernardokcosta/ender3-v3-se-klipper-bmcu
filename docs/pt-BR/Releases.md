@@ -5,6 +5,33 @@
 
 Histórico de atualizações do Klipper. Por favor, consulte [installation](Installation.md) para mais informação de instalação do Klipper.
 
+<a id="klipper-0140"></a>
+## Klipper 0.14.0
+
+Disponível em 20261120. Principais alterações nesta versão:
+
+* Melhorias no processamento cinemático interno e na geração de passos:
+   * O planejador de movimento responde mais rápido. Agora ele tenta se manter 1 segundo à frente do hardware da impressora, em vez de 2 segundos.
+   * Comandos `G1` padrão podem mover mais de 4 eixos simultaneamente. Eixos adicionais podem ser definidos em tempo de execução associando objetos manual_stepper a identificadores de G-code.
+   * O novo módulo de cinemática generic_cartesian aceita vários tipos de hardware por meio de fórmulas de movimento definidas pelo usuário.
+   * A geração de passos aproveita melhor os múltiplos núcleos do host, com uma thread por motor de passo, bloqueios mais granulares, nomes de threads visíveis ao sistema operacional e threads em segundo plano para leitura de arquivos.
+   * O referenciamento de manual_stepper responde mais rápido e não precisa mais aguardar o fim do movimento para processar os próximos.
+* Melhorias no código interno de sondagem da mesa:
+   * Suporte à sondagem por toque do bico na mesa com sensores de correntes parasitas ou células de carga.
+   * O referenciamento do eixo Z com uma sonda de mesa passa a usar internamente o código de sondagem em vez do código de fim de curso.
+* Melhorias nos microcontroladores:
+   * Os chips stm32h7 foram otimizados: o stm32h723 agora opera a 520 MHz e o stm32h750, a 480 MHz. O código de controle de GPIO foi otimizado para aumentar a taxa de saída, e o código dos motores permite gerar passos em ambas as bordas do sinal em velocidades maiores.
+   * Os microcontroladores lpc176x agora aceitam barramento CAN.
+   * Microcontroladores com pouca memória flash agora têm mais opções para controlar o tamanho do código em "make menuconfig".
+   * Melhor precisão do PWM de hardware nos microcontroladores stm32 e rp2xxx.
+   * Um erro de I²C detectado pelo microcontrolador não causa mais um desligamento imediato. Esses erros agora são encaminhados ao host para tratamento.
+   * Novo suporte aos microcontroladores rp2350b e lgt8f328p.
+* Novos módulos:
+   * Sensores ADC para células de carga: ads131m0x e cs1237.
+   * Acelerômetro bmi160.
+   * Outros módulos: tmc5262 e static_pwm_clock.
+* Diversas correções de bugs e limpezas de código.
+
 <a id="klipper-0130"></a>
 ## Klipper 0.13.0
 

@@ -10,7 +10,7 @@ Todas as datas neste documento são aproximadas.
 <a id="changes"></a>
 ## Mudanças
 
-20261018: Um erro nos cálculos de `PID_CALIBRATE` foi corrigido. Anteriormente, o código recomendava valores de PID que eram o dobro dos valores desejados (em relação ao método "Astrom-Hagglund" padrão). O novo código de `PID_CALIBRATE` corrige esse erro e pode produzir valores de PID que resultam em menos oscilações de aquecimento. Se você está satisfeito com o desempenho atual do aquecedor, nenhuma alteração é necessária. Se você está enfrentando oscilações persistentes de aquecimento, pode ser interessante executar `PID_CALIBRATE` novamente e aplicar as recomendações de PID atualizadas.
+20261018: Um erro nos cálculos de `PID_CALIBRATE` foi corrigido. Anteriormente, o código recomendava valores de PID que eram o dobro dos valores desejados (em relação ao método "Astrom-Hagglund" padrão). O novo código de `PID_CALIBRATE` corrige esse erro e pode produzir valores de PID que resultam em menos oscilações de aquecimento. Se o controle do aquecedor estiver estável, nenhuma alteração é necessária. Se a impressora apresentar oscilações persistentes de aquecimento, considere executar `PID_CALIBRATE` e aplicar os novos valores de PID recomendados.
 
 20260915: O suporte ao parâmetro `METHOD=tap` de `TEMPERATURE_PROBE_CALIBRATE` foi removido. Use `TEMPERATURE_PROBE_CALIBRATE MANUAL_METHOD=tap` em vez disso.
 

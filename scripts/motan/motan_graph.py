@@ -34,6 +34,7 @@ def plot_motion(amanager, graphs, log_prefix):
     rows[0].set_title("Motion Analysis (%s)" % (log_prefix,))
     for graph, graph_ax in zip(graphs, rows):
         graph_units = graph_twin_units = twin_ax = None
+        ylimits = {}
         for dataset, plot_params in graph:
             label = amanager.get_label(dataset)
             ax = graph_ax
@@ -52,7 +53,12 @@ def plot_motion(amanager, graphs, log_prefix):
                     ax.set_ylabel(graph_units)
             pparams = {'label': label['label'], 'alpha': 0.8}
             pparams.update(plot_params)
+            for param, limit in [('ymin', 'bottom'), ('ymax', 'top')]:
+                if param in pparams:
+                    ylimits.setdefault(ax, {})[limit] = pparams.pop(param)
             ax.plot(times, datasets[dataset], **pparams)
+        for ax, limits in ylimits.items():
+            ax.set_ylim(**limits)
         if twin_ax is not None:
             li1, la1 = graph_ax.get_legend_handles_labels()
             li2, la2 = twin_ax.get_legend_handles_labels()
@@ -80,7 +86,7 @@ def parse_graph_description(desc):
         return (desc, {})
     dataset, params = desc.split('?', 1)
     params = {k: v for k, v in urlparse.parse_qsl(params)}
-    for fkey in ['alpha']:
+    for fkey in ['alpha', 'ymin', 'ymax']:
         if fkey in params:
             params[fkey] = float(params[fkey])
     return (dataset, params)
