@@ -444,7 +444,7 @@ def configured_integration(bench=None, **settings):
 class WipeDefaultsTests(unittest.TestCase):
     def test_constructor_defaults_use_six_wider_round_trips(self):
         obj = configured_integration().obj
-        self.assertEqual((-6.0, -3.0, 123.0, 6, 35.0), (
+        self.assertEqual((-6.0, -3.0, 123.0, 6, 43.75), (
             obj.purge_x, obj.wipe_x, obj.purge_y, obj.wipe_passes,
             obj.purge_distance,
         ))
@@ -455,15 +455,17 @@ class WipeDefaultsTests(unittest.TestCase):
             ROOT / 'config/ender3-v3-se-validada/bmcu-multicor-ender.cfg'
         )
         cfg = parser['bmcu_ender_integration']
-        self.assertEqual((-6.0, -3.0, 123.0, 6, 35.0), (
+        self.assertEqual((-6.0, -3.0, 123.0, 6, 43.75), (
             cfg.getfloat('purge_x'), cfg.getfloat('wipe_x'),
             cfg.getfloat('purge_y'), cfg.getint('wipes'),
             cfg.getfloat('purge_mm'),
         ))
 
-    def test_explicit_wipe_calibration_is_not_replaced_by_defaults(self):
-        obj = configured_integration(wipe_x=-2.5, wipes=2).obj
-        self.assertEqual((-2.5, 2), (obj.wipe_x, obj.wipe_passes))
+    def test_explicit_purge_and_wipe_calibration_is_preserved(self):
+        obj = configured_integration(purge_mm=35.0, wipe_x=-2.5, wipes=2).obj
+        self.assertEqual((35.0, -2.5, 2), (
+            obj.purge_distance, obj.wipe_x, obj.wipe_passes,
+        ))
 
     def test_xy_feedrates_are_independent_and_keep_compatible_defaults(self):
         obj = configured_integration().obj
@@ -623,6 +625,7 @@ class PurgeMotionTests(unittest.TestCase):
                 b.execute('SET_GCODE_OFFSET X=3 Y=-3 Z=1')
                 b.execute('G92 E12\nM220 S%d\nM221 S95' % override)
                 b.obj.load(Gcmd())
+                self.assertAlmostEqual(43.75, b.position[3] - b.obj.advance)
                 wiping = [(pos, speed) for pos, speed in b.physical_moves
                           if speed == 10.0]
                 self.assertEqual([-3.0, -6.0] * 6 + [-3.0],

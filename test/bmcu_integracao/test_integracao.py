@@ -943,8 +943,8 @@ class IntegrationTests(unittest.TestCase):
                 p.write_bytes(data)
             self.assertEqual(installer.prepare(home), changes)
             sequence = config / 'bmcu-multicor-ender.cfg'
-            custom = sequence.read_text().replace(
-                'purge_mm: 35', 'purge_mm: 91'
+            custom = re.sub(
+                r'(?m)^purge_mm: .+$', 'purge_mm: 91', sequence.read_text()
             )
             for key, value in (('wipe_x', '-2.5'), ('wipes', '5'),
                                ('purge_x', '-5'), ('purge_y', '121')):
@@ -954,11 +954,11 @@ class IntegrationTests(unittest.TestCase):
             self.assertEqual(
                 installer.prepare(home)[sequence], custom.encode()
             )
-            overridden = installer.prepare(home, 35, 300)[sequence].decode()
-            self.assertIn('purge_mm: 35', overridden)
+            overridden = installer.prepare(home, 43.75, 300)[sequence].decode()
+            self.assertIn('purge_mm: 43.75', overridden)
             self.assertIn('retract_feedrate: 300', overridden)
             self.assertEqual(
-                overridden, custom.replace('purge_mm: 91', 'purge_mm: 35')
+                overridden, custom.replace('purge_mm: 91', 'purge_mm: 43.75')
             )
             for invalid in (float('nan'), float('inf'), -1, 0):
                 with self.assertRaises(ValueError):

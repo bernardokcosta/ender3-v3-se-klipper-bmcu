@@ -32,7 +32,7 @@ class EnderIntegration:
         self.capture = finite_float('capture_mm', 20.0, above=0.0)
         self.capture_speed = finite_float('capture_feedrate', 180.0, above=0.0)
         self.advance = finite_float('nozzle_feed_mm', 80.0, above=0.0)
-        self.purge_distance = finite_float('purge_mm', 35.0, above=0.0)
+        self.purge_distance = finite_float('purge_mm', 43.75, above=0.0)
         self.advance_speed = finite_float('feed_feedrate', 120.0, above=0.0)
         self.pullback_speed = finite_float('retract_feedrate', 300.0, above=0.0)
         self.unload_buffer_limit = finite_float(
