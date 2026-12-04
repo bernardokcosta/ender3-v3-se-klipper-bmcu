@@ -34,6 +34,7 @@ class GCodeMove:
         self.speed = 25.
         self.speed_factor = 1. / 60.
         self.extrude_factor = 1.
+        self.forward_extrusion_count = 0
         # G-Code state
         self.saved_states = {}
         self.move_transform = self.move_with_transform = None
@@ -134,6 +135,7 @@ class GCodeMove:
     def cmd_G1(self, gcmd):
         # Move
         params = gcmd.get_command_parameters()
+        previous_e = self.last_position[3]
         try:
             for axis, pos in self.axis_map.items():
                 if axis in params:
@@ -159,6 +161,8 @@ class GCodeMove:
             raise gcmd.error("Unable to parse move '%s'"
                              % (gcmd.get_commandline(),))
         self.move_with_transform(self.last_position, self.speed)
+        if 'E' in params and self.last_position[3] > previous_e:
+            self.forward_extrusion_count += 1
     # G-Code coordinate manipulation
     def cmd_G20(self, gcmd):
         # Set units to inches

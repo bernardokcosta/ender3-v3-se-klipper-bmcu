@@ -69,6 +69,10 @@ are experimental and require physical calibration. The optional
 [filament cutter with an Orange Pi servo](docs/Ender3_V3_SE_Cutter.md) ships
 disabled and requires measured cutting coordinates and verified GPIO wiring.
 
+The [optional front silicone brush](docs/Ender3_V3_SE_Configuracao_Validada.md#optional-front-silicone-brush)
+can clean the hot nozzle after the initial purge, before the first layer.
+BMCU color changes continue to use the purge chute.
+
 ## OrcaSlicer
 
 Use the [reusable start, end and tool-change snippets](profiles/orca/ender3-v3-se-bmcu/README.md).
@@ -82,6 +86,7 @@ The profile guide lists the required printer settings and channel mapping.
 | BMCU mount for Creality Ender 3 V3 SE | [MakerWorld](https://makerworld.com/pt/models/3516373-bmcu-mount-for-creality-ender-3-v3-se) |
 | Four-to-one PTFE filament hub with entry sensor | [Printables](https://www.printables.com/model/1320106-hub-filament-have-sensor-for-pico-mmu-for-ender-3) |
 | Minimal X endstop and purge chute/wiper | [Printables](https://www.printables.com/model/1600776-minimal-x-endstop-and-purge-chutewiper-for-ender-3/files) |
+| Front nozzle brush mount for the 20 mm bed frame, using Bambu A1 silicone | [Printables](https://www.printables.com/model/1902447/files) · [Calibration](docs/Ender3_V3_SE_Configuracao_Validada.md#optional-front-silicone-brush) |
 | Left-side purge waste bucket | [Printables](https://www.printables.com/model/899282-ender-3-v3-se-left-bin-bucket-but-for-people-with/files) |
 | Filament spool holder for four spools | [MakerWorld](https://makerworld.com/pt/models/2671446-filament-spool-holder-for-4-spools#profileId-3406834) |
 | Optional filament cutter for Ender 3 V3 SE/KE | [Printables](https://www.printables.com/model/1243521-filament-cutter-for-ender-3-v3-seke) · [Integration and calibration](docs/Ender3_V3_SE_Cutter.md) |

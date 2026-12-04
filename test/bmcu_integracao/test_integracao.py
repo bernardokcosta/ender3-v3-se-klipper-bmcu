@@ -319,6 +319,244 @@ class TestBench:
         return previous
 
 
+class FrontBrushTests(unittest.TestCase):
+    def setUp(self):
+        self.bench = TestBench()
+        self.bench.obj.manual_operation = None
+        self.bench.obj.front_brush_job = None
+        self.bench.obj.front_brush_start_position = None
+        self.bench.bmcu.active_operations.clear()
+        self.bench.bmcu.print_plan_open = False
+        self.bench.gcode.error = RuntimeError
+        self.settings = dict(
+            clean_on_start=0, start_x=30.0, start_y=2.0,
+            end_x=45.0, end_y=2.0, wipe_z=1.5, travel_z=12.0, wipes=2,
+        )
+        self.state = 'standby'
+        self.layer = 0
+        self.has_extruded = False
+        self.file_position = 120
+        self.sd_active = False
+        self.from_sd = False
+        self.pause = types.SimpleNamespace(is_paused=False)
+        self.sd = types.SimpleNamespace(
+            is_active=lambda: self.sd_active,
+            is_cmd_from_sd=lambda: self.from_sd,
+            get_file_position=lambda: self.file_position,
+            current_file=object(),
+            must_pause_work=False,
+        )
+        self.objects = {
+            'gcode_macro _NOZZLE_BRUSH_SETTINGS': types.SimpleNamespace(
+                get_status=lambda _: self.settings,
+            ),
+            'print_stats': types.SimpleNamespace(
+                get_status=lambda _: {
+                    'state': self.state, 'info': {'current_layer': self.layer},
+                    'has_extruded': self.has_extruded,
+                },
+            ),
+            'virtual_sdcard': self.sd,
+            'pause_resume': self.pause,
+        }
+        self.bench.printer.lookup_object = lambda name, default=None: (
+            self.objects.get(name, self.bench.lookup(name, default))
+        )
+
+    def test_start_without_an_enabled_brush_does_not_move(self):
+        self.bench.obj.clean_front_brush(Gcmd(MODE='START'))
+        self.objects.pop('gcode_macro _NOZZLE_BRUSH_SETTINGS')
+        self.bench.obj.clean_front_brush(Gcmd(MODE='START'))
+        self.assertFalse(self.bench.head_moves)
+
+    def begin_sd_start(self, macro='ENDER_START_MULTICOLOR'):
+        self.settings['clean_on_start'] = 1
+        self.state = 'printing'
+        self.sd_active = self.from_sd = True
+        self.sd.current_file = object()
+        self.objects['gcode_macro ' + macro] = (
+            types.SimpleNamespace(in_script=True)
+        )
+
+    def test_both_print_starts_restore_physical_xyz_after_wiping(self):
+        for macro in ('ENDER_START_PRINT', 'ENDER_START_MULTICOLOR'):
+            with self.subTest(macro=macro):
+                self.begin_sd_start(macro)
+                self.bench.head_moves.clear()
+                self.bench.obj.clean_front_brush(Gcmd(MODE='ARM'))
+                self.bench.obj.clean_front_brush(Gcmd(MODE='START'))
+                self.assertEqual(self.bench.position, [100, 110, 5, 0])
+                self.assertEqual(
+                    [move[1] for move in self.bench.head_moves],
+                    [[None, None, 12], [30, 2], [None, None, 1.5],
+                     [45, 2], [30, 2], [45, 2], [30, 2],
+                     [None, None, 12], [100, 110], [None, None, 5]],
+                )
+                self.assertFalse(self.bench.commands)
+                self.objects.pop('gcode_macro ' + macro)
+
+    def test_manual_and_test_are_blocked_during_print_or_pause(self):
+        for state, active, paused in (
+            ('printing', True, False),
+            ('standby', True, False),
+            ('printing', True, True),
+            ('paused', False, True),
+        ):
+            self.state, self.sd_active, self.pause.is_paused = (
+                state, active, paused
+            )
+            for mode in ('MANUAL', 'TEST'):
+                with self.subTest(state=state, mode=mode, paused=paused):
+                    with self.assertRaisesRegex(
+                        RuntimeError, 'Finish the print'
+                    ):
+                        self.bench.obj.clean_front_brush(
+                            Gcmd(MODE=mode, CONFIRM=1, FORCE=1)
+                        )
+        self.assertFalse(self.bench.head_moves)
+
+    def test_start_skips_after_the_initial_change_pauses(self):
+        self.begin_sd_start()
+        self.bench.obj.clean_front_brush(Gcmd(MODE='ARM'))
+        self.pause.is_paused = True
+        self.bench.obj.clean_front_brush(Gcmd(MODE='START'))
+        self.pause.is_paused = False
+        self.bench.obj.clean_front_brush(Gcmd(MODE='ARM'))
+        self.bench.obj.clean_front_brush(Gcmd(MODE='START'))
+        self.assertFalse(self.bench.head_moves)
+
+    def test_start_requires_same_sd_line_and_only_wipes_once_per_file(self):
+        self.begin_sd_start()
+        self.bench.obj.clean_front_brush(Gcmd(MODE='START'))
+        self.assertFalse(self.bench.head_moves)
+        self.bench.obj.clean_front_brush(Gcmd(MODE='ARM'))
+        self.file_position += 1
+        self.bench.obj.clean_front_brush(Gcmd(MODE='START'))
+        self.assertFalse(self.bench.head_moves)
+        self.file_position -= 1
+        self.bench.obj.clean_front_brush(Gcmd(MODE='START'))
+        self.assertTrue(self.bench.head_moves)
+        self.bench.head_moves.clear()
+        self.bench.obj.clean_front_brush(Gcmd(MODE='ARM'))
+        self.bench.obj.clean_front_brush(Gcmd(MODE='START'))
+        self.assertFalse(self.bench.head_moves)
+
+    def test_start_cannot_arm_mid_job_with_or_without_layer_info(self):
+        for layer, extruded in ((3, False), (None, True)):
+            with self.subTest(layer=layer, extruded=extruded):
+                self.begin_sd_start()
+                self.layer, self.has_extruded = layer, extruded
+                self.bench.obj.clean_front_brush(Gcmd(MODE='ARM'))
+                self.bench.obj.clean_front_brush(Gcmd(MODE='START'))
+        self.assertFalse(self.bench.head_moves)
+
+    def test_start_cannot_arm_after_zero_net_extrusion_or_resume(self):
+        move_class = import_module(
+            'brush_test_gcode_move', ROOT / 'klippy/extras/gcode_move.py'
+        ).GCodeMove
+        stats_class = import_module(
+            'brush_test_print_stats', ROOT / 'klippy/extras/print_stats.py'
+        ).PrintStats
+        printer = types.SimpleNamespace(
+            register_event_handler=lambda *args: None,
+            lookup_object=lambda _: types.SimpleNamespace(
+                register_command=lambda *args, **kwargs: None,
+                Coord=lambda values: types.SimpleNamespace(e=values[3]),
+            ),
+            get_reactor=lambda: self.bench.reactor,
+            load_object=lambda *args: self.gcode_move,
+        )
+        config = types.SimpleNamespace(get_printer=lambda: printer)
+        self.gcode_move = move_class(config)
+        self.gcode_move.move_with_transform = lambda *args: None
+        stats = stats_class(config)
+        self.begin_sd_start()
+        self.objects['print_stats'] = stats
+        stats.note_start()
+        self.assertFalse(stats.get_status(0)['has_extruded'])
+        self.gcode_move.cmd_G1(Gcmd(E='1'))
+        self.gcode_move.cmd_G1(Gcmd(E='0'))
+        status = stats.get_status(0)
+        self.assertEqual(status['filament_used'], 0)
+        self.assertTrue(status['has_extruded'])
+        self.bench.obj.clean_front_brush(Gcmd(MODE='ARM'))
+        self.bench.obj.clean_front_brush(Gcmd(MODE='START'))
+        self.assertFalse(self.bench.head_moves)
+        stats.note_error('Transient print error')
+        stats.note_start()
+        self.assertTrue(stats.get_status(0)['has_extruded'])
+        self.bench.obj.clean_front_brush(Gcmd(MODE='ARM'))
+        self.bench.obj.clean_front_brush(Gcmd(MODE='START'))
+        self.assertFalse(self.bench.head_moves)
+        self.begin_sd_start()
+        stats.set_current_file('new-print.gcode')
+        stats.note_start()
+        self.assertFalse(stats.get_status(0)['has_extruded'])
+
+    def test_start_consumes_permission_when_sd_pause_is_pending(self):
+        sd_class = import_module(
+            'brush_test_virtual_sd', ROOT / 'klippy/extras/virtual_sdcard.py'
+        ).VirtualSD
+        self.begin_sd_start()
+        sd = sd_class.__new__(sd_class)
+        sd.current_file = self.sd.current_file
+        sd.work_timer = sd.cmd_from_sd = True
+        sd.next_file_position = self.file_position
+        sd.must_pause_work = False
+        self.objects['virtual_sdcard'] = sd
+        self.bench.obj.clean_front_brush(Gcmd(MODE='ARM'))
+        sd.cmd_M25(Gcmd())
+        self.assertTrue(sd.must_pause_work)
+        self.bench.obj.clean_front_brush(Gcmd(MODE='START'))
+        sd.must_pause_work = False
+        self.bench.obj.clean_front_brush(Gcmd(MODE='START'))
+        self.assertFalse(self.bench.head_moves)
+
+    def test_invalid_start_geometry_skips_optional_wipe(self):
+        self.begin_sd_start()
+        self.settings['end_x'] = None
+        self.bench.obj.clean_front_brush(Gcmd(MODE='ARM'))
+        command = Gcmd(MODE='START')
+        self.bench.obj.clean_front_brush(command)
+        self.assertIn('Front brush skipped: Measure end_x', command.messages[0])
+        self.assertFalse(self.bench.head_moves)
+        self.assertFalse(self.bench.commands)
+
+    def test_start_motion_error_turns_off_heaters_and_stops_bmcu(self):
+        self.begin_sd_start()
+        self.bench.obj.clean_front_brush(Gcmd(MODE='ARM'))
+        with patch.object(self.bench.toolhead, 'manual_move',
+                          side_effect=RuntimeError('Move failed')):
+            with self.assertRaisesRegex(RuntimeError, 'Move failed'):
+                self.bench.obj.clean_front_brush(Gcmd(MODE='START'))
+        self.assertEqual(self.bench.commands, ['TURN_OFF_HEATERS', 'BMCU_STOP'])
+
+    def test_cold_test_stays_at_or_above_initial_z_without_contact(self):
+        self.bench.position[2] = 249
+        self.bench.extruder.get_status = lambda _: {'can_extrude': False}
+        with self.assertRaisesRegex(RuntimeError, 'Heat the nozzle'):
+            self.bench.obj.clean_front_brush(Gcmd(MODE='MANUAL', CONFIRM=1))
+        self.bench.obj.clean_front_brush(Gcmd(MODE='TEST', CONFIRM=1))
+        self.assertEqual(self.bench.position, [100, 110, 249, 0])
+        self.assertEqual(
+            [move[1][2] for move in self.bench.head_moves if len(move[1]) == 3],
+            [249, 249],
+        )
+
+    def test_bad_geometry_is_rejected_before_motion(self):
+        for name, value in (
+            ('start_x', None), ('end_y', -1), ('wipe_z', math.nan),
+            ('travel_z', 1), ('travel_z', 251), ('wipes', 21),
+        ):
+            with self.subTest(name=name, value=value):
+                with patch.dict(self.settings, {name: value}):
+                    with self.assertRaises(RuntimeError):
+                        self.bench.obj.clean_front_brush(
+                            Gcmd(MODE='TEST', CONFIRM=1)
+                        )
+        self.assertFalse(self.bench.head_moves)
+
+
 class IntegrationTests(unittest.TestCase):
     def test_installer_accepts_another_device_uid(self):
         status = {
@@ -783,8 +1021,9 @@ class IntegrationTests(unittest.TestCase):
                     installer.prepare(home, pino_servo_cortador=invalid)
 
     def test_cutter_pin_rejects_sensor_conflicts_and_missing_host_mcu(self):
+        model = 'Generic host'
         with self.assertRaises(ValueError):
-            installer.validar_pino_cortador('host:gpiochip1/gpio73', {})
+            installer.validar_pino_cortador('host:gpiochip1/gpio73', {}, model)
         config = {
             'mcu host': {},
             'filament_switch_sensor bmcu_entry': {
@@ -792,8 +1031,10 @@ class IntegrationTests(unittest.TestCase):
             },
         }
         with self.assertRaisesRegex(ValueError, 'reserved'):
-            installer.validar_pino_cortador('host:gpiochip1/gpio73', config)
-        installer.validar_pino_cortador('host:gpiochip1/gpio74', config)
+            installer.validar_pino_cortador(
+                'host:gpiochip1/gpio73', config, model
+            )
+        installer.validar_pino_cortador('host:gpiochip1/gpio74', config, model)
 
     def test_cortador_rejeita_pc9_do_pmic_na_zero3(self):
         for modelo in ('OrangePi Zero3\x00', 'Orange Pi Zero 3'):
@@ -892,6 +1133,11 @@ class IntegrationTests(unittest.TestCase):
 
         parser = configparser.RawConfigParser()
         parser.read_string(installer.CONFIGURATION)
+        config = ROOT / 'config/ender3-v3-se-validada'
+        parser.read(
+            [config / 'impressao.cfg', config / 'bmcu-escova-bico.cfg'],
+            encoding='utf-8',
+        )
         env = Environment(
             block_start_string='{%',
             block_end_string='%}',
@@ -909,17 +1155,25 @@ class IntegrationTests(unittest.TestCase):
                     'active_operations': {},
                     'print_map_active': False,
                     'print_plan_open': False,
+                    'loaded_tools': {'bmcu0:1': {}},
                     'devices': [
                         dict(loaded_channels=[], uncertain_channels=[])
                     ],
                 },
+                'gcode': {'commands': {'_ENDER_FRONT_BRUSH': {}}},
                 'print_stats': {'state': 'standby'},
+                'toolhead': {
+                    'homed_axes': 'xyz',
+                    'axis_maximum': {'z': 250},
+                    'position': {'z': 5},
+                },
                 'filament_switch_sensor bmcu_entry': {
                     'filament_detected': False
                 },
             },
             rawparams='ENDPOINT=extruder MATERIAL=PETG REASON=load',
             action_raise_error=fail,
+            action_respond_info=lambda _: '',
         )
         for section in parser.sections():
             if not section.startswith('gcode_macro '):
@@ -931,6 +1185,21 @@ class IntegrationTests(unittest.TestCase):
                 self.assertIn('M140 S80.0', result)
                 self.assertIn('M109 S230.0', result)
                 self.assertNotIn('G1 E', result)
+            if section in (
+                'gcode_macro ENDER_START_PRINT',
+                'gcode_macro ENDER_START_MULTICOLOR',
+            ):
+                self.assertEqual(
+                    result.strip().splitlines()[0].strip(),
+                    '_ENDER_FRONT_BRUSH MODE=ARM',
+                )
+                self.assertEqual(
+                    result.strip().splitlines()[-1].strip(),
+                    '_ENDER_FRONT_BRUSH MODE=START',
+                )
+            if section == 'gcode_macro ENDER_END_PRINT':
+                self.assertIn('TURN_OFF_HEATERS', result)
+                self.assertNotIn('_ENDER_FRONT_BRUSH', result)
             if section == 'gcode_macro BMCU_SETUP_MULTICOLOR':
                 self.assertIn('CONTACT_TIMEOUT=180', result)
                 self.assertNotIn('UNLOAD_RETRACT_MM', result)

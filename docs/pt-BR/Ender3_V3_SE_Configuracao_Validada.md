@@ -159,6 +159,49 @@ Antes de aceitar a mudança no equipamento:
    nas mesmas condições. Testes de software sozinhos não comprovam desprendimento
    da purga nem economia total de tempo ou material.
 
+<a id="optional-front-silicone-brush"></a>
+## Escova frontal de silicone opcional
+
+O [suporte frontal para o frame de 20 mm](https://www.printables.com/model/1902447)
+permite limpar o bico quente após a purga inicial, antes da primeira camada.
+Deixe a mesa vazia antes de iniciar. A escova frontal não é usada durante as
+trocas de filamento, na pausa ou no fim; o BMCU mantém a limpeza na rampa.
+
+1. Instale juntos o host Klipper e a integração que disponibilizam
+   `_ENDER_FRONT_BRUSH` e a verificação de extrusão no início. Copie
+   `config/ender3-v3-se-validada/bmcu-escova-bico.cfg` para a pasta de configuração
+   da impressora, adicione `[include bmcu-escova-bico.cfg]` acima do bloco
+   `SAVE_CONFIG` no `printer.cfg` e mantenha `variable_clean_on_start: 0`.
+2. Com a mesa vazia e o bico frio, confira a folga do cabeçote inteiro,
+   inclusive do sensor de nivelamento, no trajeto de homing. Faça o home de
+   XYZ e aproxime o bico devagar por cima da escova. Use o XYZ da linha
+   **toolhead:** de `GET_POSITION` para registrar as duas pontas da faixa
+   e o Z em que o bico apenas encosta no silicone. Preencha `start_x`, `start_y`,
+   `end_x`, `end_y` e `wipe_z`. Ajuste `travel_z` acima do suporte e de
+   qualquer obstáculo no caminho de ida e volta. Respeite os limites atuais
+   dos eixos.
+3. Com a automação ainda desligada, adicione temporariamente `GET_POSITION` ao
+   fim de cada macro de início que você usa e anote o XYZ de `toolhead:` após
+   a purga de uma impressão normal. Reinicie o Klipper com a impressora ociosa
+   após cada alteração de configuração. Remova o diagnóstico depois. Com a
+   mesa vazia, faça o home e mova o bico até o ponto anotado. Rode
+   `BRUSH_TEST CONFIRM=1` desse ponto para conferir a ida e a volta reais na
+   altura de folga. Na temperatura de impressão e ainda com a mesa vazia,
+   acompanhe `CLEAN_NOZZLE CONFIRM=1` para verificar o contato e a limpeza.
+4. Em instalações existentes, o instalador preserva as macros de início
+   personalizadas. Em `ENDER_START_PRINT` e `ENDER_START_MULTICOLOR`, conforme
+   o perfil em uso, adicione o trecho abaixo antes do primeiro movimento ou
+   purga. Adicione-o novamente após a última subida de Z, com `MODE=START`.
+   Os exemplos já incluem as duas chamadas. Só depois de passar
+   nos dois testes, configure `variable_clean_on_start: 1` e reinicie o
+   Klipper com a impressora ociosa. Não é preciso alterar o fatiador.
+
+   ```jinja
+     {% if 'gcode' in printer and '_ENDER_FRONT_BRUSH' in printer.gcode.commands %}
+     _ENDER_FRONT_BRUSH MODE=ARM
+     {% endif %}
+   ```
+
 <a id="install-or-update-an-existing-integration"></a>
 ## Instalar ou atualizar uma integração existente
 

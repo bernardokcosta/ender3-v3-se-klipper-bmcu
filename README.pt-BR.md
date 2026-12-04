@@ -79,6 +79,10 @@ O [perfil de formação da ponta e teste de recarga em quatro cores](docs/pt-BR/
 [cortador opcional com servo na Orange Pi](docs/pt-BR/Ender3_V3_SE_Cutter.md)
 vem desabilitado e exige coordenadas de corte medidas e ligação GPIO verificada.
 
+A [escova frontal de silicone opcional](docs/pt-BR/Ender3_V3_SE_Configuracao_Validada.md#optional-front-silicone-brush)
+pode limpar o bico quente após a purga inicial, antes da primeira camada.
+As trocas de cor do BMCU continuam usando a calha de purga.
+
 <a id="orcaslicer"></a>
 ## OrcaSlicer
 
@@ -94,6 +98,7 @@ lista os ajustes necessários da impressora e o mapeamento dos canais.
 | Suporte BMCU para Creality Ender 3 V3 SE | [MakerWorld](https://makerworld.com/pt/models/3516373-bmcu-mount-for-creality-ender-3-v3-se) |
 | Hub PTFE quatro para um com sensor de entrada | [Printables](https://www.printables.com/model/1320106-hub-filament-have-sensor-for-pico-mmu-for-ender-3) |
 | Fim de curso X compacto e calha/limpador de purga | [Printables](https://www.printables.com/model/1600776-minimal-x-endstop-and-purge-chutewiper-for-ender-3/files) |
+| Suporte frontal para escova de silicone Bambu A1, no frame de 20 mm da mesa | [Printables](https://www.printables.com/model/1902447/files) · [Calibração](docs/pt-BR/Ender3_V3_SE_Configuracao_Validada.md#optional-front-silicone-brush) |
 | Balde esquerdo de resíduos de purga | [Printables](https://www.printables.com/model/899282-ender-3-v3-se-left-bin-bucket-but-for-people-with/files) |
 | Suporte de filamento para quatro bobinas | [MakerWorld](https://makerworld.com/pt/models/2671446-filament-spool-holder-for-4-spools#profileId-3406834) |
 | Cortador opcional Ender 3 V3 SE/KE | [Printables](https://www.printables.com/model/1243521-filament-cutter-for-ender-3-v3-seke) · [Integração e calibração](docs/pt-BR/Ender3_V3_SE_Cutter.md) |
