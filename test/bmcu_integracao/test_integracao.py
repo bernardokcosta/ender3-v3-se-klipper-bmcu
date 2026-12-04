@@ -407,7 +407,9 @@ class FrontBrushTests(unittest.TestCase):
             )
             for mode in ('MANUAL', 'TEST'):
                 with self.subTest(state=state, mode=mode, paused=paused):
-                    with self.assertRaisesRegex(RuntimeError, 'Finish the print'):
+                    with self.assertRaisesRegex(
+                        RuntimeError, 'Finish the print'
+                    ):
                         self.bench.obj.clean_front_brush(
                             Gcmd(MODE=mode, CONFIRM=1, FORCE=1)
                         )
@@ -520,7 +522,7 @@ class FrontBrushTests(unittest.TestCase):
         self.assertFalse(self.bench.head_moves)
         self.assertFalse(self.bench.commands)
 
-    def test_unexpected_start_motion_error_turns_off_heaters_and_stops_bmcu(self):
+    def test_start_motion_error_turns_off_heaters_and_stops_bmcu(self):
         self.begin_sd_start()
         self.bench.obj.clean_front_brush(Gcmd(MODE='ARM'))
         with patch.object(self.bench.toolhead, 'manual_move',
