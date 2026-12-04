@@ -148,6 +148,46 @@ Before accepting the change on hardware:
    failed attempts under the same conditions. Software tests alone establish
    neither purge detachment nor a net time/material saving.
 
+## Optional front silicone brush
+
+The [front brush mount for the 20 mm bed frame](https://www.printables.com/model/1902447)
+can wipe the hot nozzle after the initial purge and before the first layer.
+Clear the bed before starting a job. The front brush is not used during
+filament changes, a pause, or at print end; BMCU keeps its separate chute wipe.
+
+1. Install the matching Klipper host and integration that provide
+   `_ENDER_FRONT_BRUSH` and the print-start extrusion guard. Copy
+   `config/ender3-v3-se-validada/bmcu-escova-bico.cfg` into the printer's config
+   directory, add `[include bmcu-escova-bico.cfg]` above the `SAVE_CONFIG` block
+   in `printer.cfg`, and keep `variable_clean_on_start: 0` while commissioning.
+2. With the bed empty and nozzle cold, check clearance for the whole toolhead
+   (including the probe) along the homing path, then home XYZ. Jog slowly from
+   above the brush. Use the **toolhead:** XYZ from `GET_POSITION` to record
+   both ends of the sweep and the Z where the tip just touches the silicone. Set
+   `start_x`, `start_y`, `end_x`, `end_y`, and `wipe_z` accordingly. Set
+   `travel_z` above the mount and any obstacles along the approach and return
+   path. Stay within the existing axis limits.
+3. With automatic wiping still off, temporarily add `GET_POSITION` at the end
+   of each start macro you use and record its post-purge `toolhead:` XYZ from a
+   normal print. Restart Klipper while idle after each config edit. Remove the
+   diagnostic afterwards. With the bed empty, home
+   and jog to the recorded post-purge position. Run `BRUSH_TEST CONFIRM=1` from
+   there to check the actual approach and return at clearance height. With the
+   proper printing temperature and the bed still empty, supervise
+   `CLEAN_NOZZLE CONFIRM=1` to verify actual contact and cleaning.
+4. On existing installations the installer preserves custom start macros.
+   In `ENDER_START_PRINT` and `ENDER_START_MULTICOLOR` where used, add the
+   following block before motion or purging. Add it again after the last Z
+   lift with `MODE=START`. The examples already contain both hooks.
+   Set `variable_clean_on_start: 1` only after both tests pass and restart
+   Klipper while idle. No slicer change is needed.
+
+   ```jinja
+     {% if 'gcode' in printer and '_ENDER_FRONT_BRUSH' in printer.gcode.commands %}
+     _ENDER_FRONT_BRUSH MODE=ARM
+     {% endif %}
+   ```
+
 ## Install or update an existing integration
 
 Back up first. Keep the printer idle, all channels parked and the entry sensor

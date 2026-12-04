@@ -72,6 +72,8 @@ class EnderIntegration:
         self.pending_tool_change = None
         self.recovering_tool_change = False
         self.last_unload_timing = {}
+        self.front_brush_job = None
+        self.front_brush_start_position = None
         self.cortador = CortadorEnder(self)
         self.posicionamento_pendente = None
         self.chamada_temperatura_original = getattr(
@@ -109,6 +111,9 @@ class EnderIntegration:
         self.gcode.register_command(
             'BMCU_ENDER_MOVE_TO_PURGE',
             self.protect(self.posicionar_para_aquecimento),
+        )
+        self.gcode.register_command(
+            '_ENDER_FRONT_BRUSH', self.protect(self.clean_front_brush)
         )
         self.gcode.register_command(
             'BMCU_ENDER_SET_FILAMENT', self.protect(self.set_panel_filament)
@@ -1481,6 +1486,157 @@ class EnderIntegration:
             verificar=check,
         )
         return alvo
+
+    def front_brush_start(self, mode, stats, sd, paused):
+        if (
+            sd is None or sd.current_file is None or not sd.is_cmd_from_sd()
+            or not any(
+                getattr(self.printer.lookup_object(name, None),
+                        'in_script', False)
+                for name in ('gcode_macro ENDER_START_PRINT',
+                             'gcode_macro ENDER_START_MULTICOLOR')
+            )
+        ):
+            return False
+        position = sd.get_file_position()
+        initial_phase = (
+            stats['state'] == 'printing' and not paused
+            and not sd.must_pause_work
+            and stats['info']['current_layer'] in (None, 0)
+        )
+        if mode == 'ARM':
+            if (
+                initial_phase and self.front_brush_job is not sd.current_file
+                and not stats.get('has_extruded', True)
+            ):
+                # Both hooks must occur on the same SD line, before and after
+                # the initial purge, and can authorize only one wipe per job.
+                self.front_brush_job = sd.current_file
+                self.front_brush_start_position = position
+            return False
+        if (
+            self.front_brush_job is not sd.current_file
+            or self.front_brush_start_position != position
+        ):
+            return False
+        self.front_brush_start_position = None
+        return initial_phase
+
+    def front_brush_path(self, gcmd, head, settings, mode, eventtime):
+        if self.bmcu.active_operations or self.manual_operation is not None:
+            raise gcmd.error('Wait for the BMCU operation to finish.')
+        cutter = self.cortador.perfil()
+        if self.cortador.incerto or (
+            cutter and cutter.get('habilitado') and not self.cortador.recolhido
+        ):
+            raise gcmd.error('Retract the cutter before using the front brush.')
+        if mode != 'TEST' and not self.printer.lookup_object(
+            'extruder'
+        ).get_status(eventtime)['can_extrude']:
+            raise gcmd.error('Heat the nozzle to printing temperature first.')
+        status = head.get_status(eventtime)
+        if not all(axis in status['homed_axes'] for axis in 'xyz'):
+            raise gcmd.error('Home XYZ before using the front brush.')
+        lo, hi = status['axis_minimum'], status['axis_maximum']
+        for name, axis in (
+            ('start_x', 0), ('start_y', 1), ('end_x', 0), ('end_y', 1),
+            ('wipe_z', 2), ('travel_z', 2),
+        ):
+            value = settings.get(name)
+            if not (
+                type(value) in (int, float) and lo[axis] <= value <= hi[axis]
+            ):
+                raise gcmd.error('Measure %s within the machine limits.' % name)
+        start = settings['start_x'], settings['start_y']
+        end = settings['end_x'], settings['end_y']
+        wipe_z = settings['wipe_z']
+        travel_z = settings['travel_z']
+        wipes = settings.get('wipes')
+        if start == end or travel_z <= wipe_z:
+            raise gcmd.error(
+                'Set distinct brush endpoints and a Z above the brush.'
+            )
+        if type(wipes) is not int or not 1 <= wipes <= 20:
+            raise gcmd.error('Set the number of brush round trips to 1-20.')
+        origin = head.get_position()[:3]
+        travel_z = max(travel_z, origin[2])
+        if travel_z > hi[2]:
+            raise gcmd.error('Front brush travel exceeds the upper Z limit.')
+        return origin, start, end, wipe_z, travel_z, wipes
+
+    def clean_front_brush(self, gcmd):
+        mode = gcmd.get('MODE', '').upper()
+        if mode not in ('ARM', 'START', 'MANUAL', 'TEST'):
+            raise gcmd.error('Invalid front brush mode.')
+        automatic = mode in ('ARM', 'START')
+        macro = self.printer.lookup_object(
+            'gcode_macro _NOZZLE_BRUSH_SETTINGS', None
+        )
+        if macro is None:
+            if automatic:
+                return
+            raise gcmd.error('Include bmcu-escova-bico.cfg first.')
+        eventtime = self.reactor.monotonic()
+        settings = macro.get_status(eventtime)
+        if automatic and settings.get('clean_on_start') != 1:
+            return
+        stats = self.printer.lookup_object('print_stats').get_status(eventtime)
+        sd = self.printer.lookup_object('virtual_sdcard', None)
+        pause = self.printer.lookup_object('pause_resume', None)
+        paused = stats['state'] == 'paused' or (
+            pause is not None and pause.is_paused
+        )
+        if automatic:
+            if not self.front_brush_start(mode, stats, sd, paused):
+                return
+        elif (
+            paused or stats['state'] == 'printing' or (sd and sd.is_active())
+            or self.bmcu.print_plan_open or self.bmcu.print_map_active
+        ):
+            raise gcmd.error('Finish the print before using the front brush.')
+        elif gcmd.get_int('CONFIRM', 0) != 1:
+            raise gcmd.error(
+                'Clear the bed and verify the path, then use CONFIRM=1.'
+            )
+
+        try:
+            with self.bmcu.printer_critical_section('ender_front_brush'):
+                head = self.printer.lookup_object('toolhead')
+                try:
+                    path = self.front_brush_path(
+                        gcmd, head, settings, mode, self.reactor.monotonic()
+                    )
+                except self.gcode.error as error:
+                    if not automatic:
+                        raise
+                    gcmd.respond_info('Front brush skipped: %s' % error)
+                    return
+                self.move_front_brush(head, path, mode)
+        except Exception:
+            if automatic:
+                # Leave the motion critical section before stopping the feeder.
+                for command in ('TURN_OFF_HEATERS', 'BMCU_STOP'):
+                    try:
+                        self.gcode.run_script_from_command(command)
+                    except Exception:
+                        logging.exception('Front brush cleanup: %s', command)
+            raise
+
+    def move_front_brush(self, head, path, mode):
+        origin, start, end, wipe_z, travel_z, wipes = path
+        # Physical moves bypass G92, offsets, M220 and the bed mesh.
+        head.manual_move((None, None, travel_z), 5)
+        head.manual_move(start, 20)
+        if mode != 'TEST':
+            head.manual_move((None, None, wipe_z), 5)
+        for _ in range(wipes):
+            head.manual_move(end, 10)
+            head.manual_move(start, 10)
+        head.manual_move((None, None, travel_z), 5)
+        head.manual_move(origin[:2], 20)
+        if mode == 'START':
+            head.manual_move((None, None, origin[2]), 5)
+        head.wait_moves()
 
     def move_filament(self, mm, speed, chunk=10.0):
         extruder = self.printer.lookup_object('extruder')

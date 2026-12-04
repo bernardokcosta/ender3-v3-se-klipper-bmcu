@@ -50,6 +50,7 @@ class PrintBench(ManualBench):
         self.move.homing_position = [0.0] * 4
         self.move.speed = 10.0
         self.move.speed_factor = self.move.extrude_factor = 1.0
+        self.move.forward_extrusion_count = 0
         self.move.extra_axes = []
         self.move.move_with_transform = self.restore_position
         self.stats = types.SimpleNamespace(

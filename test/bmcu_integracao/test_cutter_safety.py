@@ -544,6 +544,7 @@ class MotionBench(BancadaCortador):
         move.speed = 25.0
         move.speed_factor = 1.0 / 60.0
         move.extrude_factor = 1.0
+        move.forward_extrusion_count = 0
         move.saved_states = {}
         move.position_with_transform = lambda: list(self.position)
         move.move_with_transform = self.move_gcode

@@ -31,6 +31,8 @@ class PrintStats:
         self.filename = filename
     def note_start(self):
         curtime = self.reactor.monotonic()
+        if self.start_extrusion_count is None:
+            self.start_extrusion_count = self.gcode_move.forward_extrusion_count
         if self.print_start_time is None:
             self.print_start_time = curtime
         elif self.last_pause_time is not None:
@@ -93,6 +95,7 @@ class PrintStats:
         self.prev_pause_duration = self.last_epos = 0.
         self.filament_used = self.total_duration = 0.
         self.print_start_time = self.last_pause_time = None
+        self.start_extrusion_count = None
         self.init_duration = 0.
         self.info_total_layer = None
         self.info_current_layer = None
@@ -115,6 +118,11 @@ class PrintStats:
             'total_duration': self.total_duration,
             'print_duration': print_duration,
             'filament_used': self.filament_used,
+            'has_extruded': (
+                self.start_extrusion_count is not None
+                and self.gcode_move.forward_extrusion_count
+                != self.start_extrusion_count
+            ),
             'state': self.state,
             'message': self.error_message,
             'info': {'total_layer': self.info_total_layer,

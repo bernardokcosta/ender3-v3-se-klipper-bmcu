@@ -99,6 +99,7 @@ class V2PublicApiTests(unittest.TestCase):
                 'BMCU_ENDER_TEST_CUTTER', 'BMCU_ENDER_RESET',
                 'BMCU_ENDER_MOVE_TO_PURGE',
                 'BMCU_ENDER_SET_FILAMENT',
+                '_ENDER_FRONT_BRUSH',
             }, set(b.handlers),
         )
         self.assertIn('bmcu_measurement', loaded)
