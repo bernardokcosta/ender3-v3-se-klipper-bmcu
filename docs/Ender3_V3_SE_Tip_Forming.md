@@ -6,10 +6,13 @@ The integration installer now adds `bmcu-formacao-ponta.cfg`. This editable
 file is preserved on subsequent installations. It contains an **experimental
 starting profile**, not a physically validated calibration for every hotend.
 
-The existing capture and nozzle-feed distances remain unchanged. The example
-purge is now 35 mm, reduced from 70 mm following an observed PETG test. After
-extruder-first capture, the feeder uses `MOTION_ON_USE`, the same buffer-follow
-mode used during printing, instead of repeatedly entering pre-capture push mode.
+The [BMCU purge default](Ender3_V3_SE_Configuracao_Validada.md#nozzle-wiping-defaults)
+increased from 35 to 43.75 mm of filament after it reaches the nozzle. The
+installer preserves explicit `purge_mm` settings unless given `--purge-mm`.
+The capture and nozzle-feed defaults remain 20 mm and 80 mm, respectively.
+After extruder-first capture, the feeder uses `MOTION_ON_USE`, the same
+buffer-follow mode used during printing, instead of repeatedly entering
+pre-capture push mode.
 
 ## Unload sequence
 
@@ -85,9 +88,8 @@ also aborts the operation.
 
 The defaults `unload_step_mm: 1` and `unload_slack_mm: 2` can be configured in
 `[bmcu_ender_integration]`. Existing configurations use these defaults without
-overwriting custom distances or tip settings. The capture, nozzle feed, 35 mm
-purge, 55 mm parking, cooling distances, requested speeds and temperatures are
-unchanged. Actual forming time can increase because each increment waits for
+overwriting custom distances or tip settings. Parking remains 55 mm by
+default. Actual forming time can increase because each increment waits for
 completion and feedback. The resulting tip still needs physical inspection.
 
 Encoder travel is measured at the feeder; it cannot detect every downstream
@@ -126,12 +128,12 @@ remain preserved. Follow the
 [staged installation flow](Ender3_V3_SE_Configuracao_Validada.md#install-or-update-an-existing-integration)
 to preserve the complete previous host/display. Do not update the active
 checkout with `git pull` first. After preparing that clean source, only if you
-explicitly want the shorter purge and slower final search, use:
+explicitly want to set the purge to 43.75 mm and the final search to F300, use:
 
 ```sh
 sudo python3 "$HOME/klipper-v2-source/scripts/ender3-v3-se/install_multicolor.py" \
   --host-source "$HOME/klipper-v2-source" \
-  --purge-mm 35 --pullback-speed 300
+  --purge-mm 43.75 --pullback-speed 300
 ```
 
 Omit both override flags to preserve their current calibrated values. The
@@ -142,9 +144,8 @@ stored G-code is not silently converted.
 
 Install only while idle, with physically parked channels and an empty shared
 path. Do not clear an uncertain route by assertion while filament remains in
-the shared path. The tip-forming temperatures, distances and cooling cycles are
-unchanged by this update. Halving the separate purge does not halve all plastic
-extruded during loading: the 20 mm capture and 80 mm nozzle-feed stages remain.
+the shared path. The purge adjustment does not change tip-forming temperatures,
+distances or cooling cycles.
 
 All distances describe commanded extruder travel; an entry sensor cannot prove
 that the filament was gripped or that plastic left the nozzle. The cooling

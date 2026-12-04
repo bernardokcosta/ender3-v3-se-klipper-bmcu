@@ -109,7 +109,13 @@ purge_y: 123
 wipes: 6
 ```
 
-Keep `purge_mm: 35`, material temperatures and calibrated extrusion rates.
+The current BMCU purge default is `purge_mm: 43.75`, measured in mm of
+filament after it reaches the nozzle. This is 25% more than the earlier 35 mm
+setting. If your installed `bmcu-multicor-ender.cfg` still specifies 35 mm,
+set `purge_mm: 43.75` in its existing `[bmcu_ender_integration]` section and
+restart Klipper while idle. Keep material temperatures and calibrated
+extrusion rates.
+
 By default, wiping remains F600 with the existing one-second settling dwell. Thirteen
 3 mm crossings travel 39 mm instead of the earlier seven 2 mm crossings
 (14 mm). At F600, ideal constant-speed travel alone is 3.9 s instead of 1.4 s;
