@@ -118,7 +118,13 @@ purge_y: 123
 wipes: 6
 ```
 
-Mantenha `purge_mm: 35`, temperaturas do material e taxas de extrusão calibradas.
+O padrão atual da BMCU é `purge_mm: 43.75`, em mm de filamento após chegar
+ao bico. Isso representa 25% a mais que os 35 mm anteriores. Se o
+`bmcu-multicor-ender.cfg` da impressora ainda estiver com 35 mm, ajuste para
+`purge_mm: 43.75` na seção `[bmcu_ender_integration]` existente e reinicie o
+Klipper com a impressora parada. Mantenha as temperaturas do material e as
+taxas de extrusão calibradas.
+
 Por padrão, a limpeza continua em F600 com a pausa existente de um segundo para acomodação.
 Treze travessias de 3 mm percorrem 39 mm, em vez das sete travessias anteriores
 de 2 mm (14 mm). A F600, somente o percurso ideal em velocidade constante leva

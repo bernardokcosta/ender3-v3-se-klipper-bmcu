@@ -6,9 +6,11 @@ O instalador da integração adiciona `bmcu-formacao-ponta.cfg`. Esse arquivo
 editável é preservado nas instalações posteriores. Contém um **perfil inicial
 experimental**, não uma calibração fisicamente validada para todo hotend.
 
-As distâncias de captura e avanço ao bico existentes ficam inalteradas.
-A purga de exemplo agora é 35 mm, reduzida de 70 mm após um teste observado
-com PETG. Após a captura iniciada pela extrusora, o alimentador usa
+O [padrão de purga da BMCU](Ender3_V3_SE_Configuracao_Validada.md#nozzle-wiping-defaults)
+subiu de 35 para 43,75 mm de filamento após chegar ao bico. O instalador
+preserva valores explícitos de `purge_mm`, salvo quando se usa `--purge-mm`.
+Os padrões de captura e avanço ao bico continuam em 20 mm e 80 mm,
+respectivamente. Após a captura iniciada pela extrusora, o alimentador usa
 `MOTION_ON_USE`, o mesmo modo de acompanhamento do buffer usado na impressão,
 em vez de entrar repetidamente no modo de empurrar anterior à captura.
 
@@ -90,11 +92,10 @@ estacionamento. Mudança inesperada do modo de assistência também aborta.
 
 Os padrões `unload_step_mm: 1` e `unload_slack_mm: 2` são configuráveis em
 `[bmcu_ender_integration]`. Configurações existentes usam esses padrões sem
-substituir distâncias ou ajustes personalizados da ponta. Captura, avanço ao
-bico, purga de 35 mm, estacionamento de 55 mm, distâncias de resfriamento,
-velocidades solicitadas e temperaturas ficam inalterados. O tempo real de
-formação pode aumentar, pois cada incremento espera conclusão e feedback.
-A ponta resultante ainda exige inspeção física.
+substituir distâncias ou ajustes personalizados da ponta. O estacionamento
+continua em 55 mm por padrão. O tempo real de formação pode aumentar, pois
+cada incremento espera conclusão e feedback. A ponta resultante ainda exige
+inspeção física.
 
 O encoder mede no alimentador; não detecta todo deslizamento posterior,
 obstrução ou conexão danificada. São verificações por feedback, não passos
@@ -133,13 +134,13 @@ Limite do buffer, limiar de retomada e timeouts são editáveis em
 são preservados. Siga a
 [instalação preparada](Ender3_V3_SE_Configuracao_Validada.md#install-or-update-an-existing-integration)
 para preservar todo o host/display anterior. Não execute `git pull` no checkout
-ativo antes. Após preparar a fonte limpa, somente se quiser explicitamente
-a purga menor e a busca final mais lenta, use:
+ativo antes. Após preparar a fonte limpa, use este comando apenas se quiser
+definir a purga em 43,75 mm e a busca final em F300:
 
 ```sh
 sudo python3 "$HOME/klipper-v2-source/scripts/ender3-v3-se/install_multicolor.py" \
   --host-source "$HOME/klipper-v2-source" \
-  --purge-mm 35 --pullback-speed 300
+  --purge-mm 43.75 --pullback-speed 300
 ```
 
 Omita os dois argumentos de substituição para manter os valores calibrados
@@ -150,10 +151,8 @@ antigos com o perfil v2 do Orca; G-code armazenado não é convertido em silênc
 
 Instale somente com impressora parada, canais fisicamente estacionados e caminho
 compartilhado vazio. Não declare uma rota incerta livre se ainda houver
-filamento no caminho compartilhado. Temperaturas, distâncias e ciclos da
-formação não mudam nesta atualização. Reduzir a purga separada à metade não
-reduz à metade todo o plástico extrudado na carga: permanecem captura de 20 mm
-e avanço de 80 mm ao bico.
+filamento no caminho compartilhado. O ajuste de purga não altera temperaturas,
+distâncias nem ciclos de resfriamento da formação da ponta.
 
 Todas as distâncias descrevem deslocamento comandado da extrusora; o sensor
 de entrada não prova captura nem saída de plástico pelo bico. A região de

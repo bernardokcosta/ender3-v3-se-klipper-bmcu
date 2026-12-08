@@ -1,4 +1,5 @@
 import configparser
+import re
 import unittest
 
 from jinja2 import Environment
@@ -84,7 +85,7 @@ class AquecimentoTests(unittest.TestCase):
 
     def test_migracao_multicor_preserva_ajustes_e_outros_macros(self):
         antigo = installer.CONFIGURATION.replace('  ' + COMANDO + '\n', '')
-        antigo = antigo.replace('purge_mm: 35', 'purge_mm: 29')
+        antigo = re.sub(r'(?m)^purge_mm: .+$', 'purge_mm: 29', antigo)
         extra = '\n[gcode_macro PERSONALIZADO]\ngcode:\n  M117 Teste\n'
         atualizado = installer.corrigir_aquecimento_inicio(
             antigo + extra, 'ENDER_START_MULTICOLOR'
