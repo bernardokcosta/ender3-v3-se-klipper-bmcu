@@ -1,0 +1,6 @@
+# Load the Klipper-only Ender 3 V3 SE configuration against its MCU dictionary.
+DICTIONARY e3v3se-gd32f303.dict
+CONFIG e3v3se_klipper_only.cfg
+
+STATUS
+ENDER3V3SE_DISPLAY_STATUS

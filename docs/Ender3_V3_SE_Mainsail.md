@@ -4,7 +4,7 @@
 
 ## Supported versions
 
-The 2.0.1 overlay targets Mainsail **2.19.0**, commit
+The 2.5.0 overlay targets Mainsail **2.19.0**, commit
 `5fb9e77fb9f4e60cf0725d9dc7f57cf7b84bbd70`, and the Ender integration with
 BMCU-Klipper **1.1.2** / firmware **1.0.4**. It is a native dashboard component,
 not an iframe, a second server or a substitute for the official BMCU package.
@@ -71,7 +71,7 @@ python3 scripts/ender3-v3-se/install_mainsail_panel.py \
 
 Rollback refuses to discard later file/directory changes, including custom
 theme/configuration edits. Review those changes instead of deleting them to
-force rollback. Keep the matching 2.0.1 source available for this utility.
+force rollback. Keep the matching 2.5.0 source available for this utility.
 
 An ordinary Mainsail updater replaces this custom build and removes the card.
 Review automatic updates for this web root; updating the upstream version

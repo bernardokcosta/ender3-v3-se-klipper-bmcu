@@ -675,6 +675,21 @@ PORTUGUESE = {
         'O canal solicitado não foi carregado.',
     'Finish the current operation before preheating.':
         'Conclua a operação atual antes de pré-aquecer.',
+    'No filament is loaded; nothing to purge.':
+        'Nenhum filamento carregado; não há o que purgar.',
+    'Channel %d: purged %.1f mm without unloading.':
+        'Canal %d: %.1f mm purgados sem descarregar.',
+    'Purge active channel': 'Purgar canal ativo',
+    'Purging channel %d': 'Purgando canal %d',
+    'Install the matching BMCU integration to purge':
+        'Instale a integração BMCU correspondente para purgar',
+    'BED PREHEAT': 'PRÉ-AQUECER MESA',
+    'Heating bed to %d C before calibration':
+        'Aquecendo a mesa a %d C antes da calibração',
+    'Finish or cancel the print before calibrating.':
+        'Conclua ou cancele a impressão antes de calibrar.',
+    'Wait for the filament operation to finish.':
+        'Aguarde a operação de filamento terminar.',
 }
 
 

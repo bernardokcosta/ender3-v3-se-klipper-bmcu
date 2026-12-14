@@ -160,9 +160,14 @@ The [front brush mount for the 20 mm bed frame](https://www.printables.com/model
 can wipe the hot nozzle after the initial purge and before the first layer.
 Clear the bed before starting a job. The front brush is not used during
 filament changes, a pause, or at print end; BMCU keeps its separate chute wipe.
+The same file and steps work in [Klipper-only mode](Ender3_V3_SE_Klipper_Only.md):
+without the BMCU integration, its `[e3v3se_front_brush]` section provides the
+wipe and the single-color start macro runs it after the prime line.
 
 1. Install the matching Klipper host and integration that provide
-   `_ENDER_FRONT_BRUSH` and the print-start extrusion guard. Copy
+   `_ENDER_FRONT_BRUSH` and the print-start extrusion guard. From v2.5.0 the
+   brush sequence lives in the host module `e3v3se_front_brush`, shared by both
+   modes; an older host leaves `_ENDER_FRONT_BRUSH` unregistered. Copy
    `config/ender3-v3-se-validada/bmcu-escova-bico.cfg` into the printer's config
    directory, add `[include bmcu-escova-bico.cfg]` above the `SAVE_CONFIG` block
    in `printer.cfg`, and keep `variable_clean_on_start: 0` while commissioning.
@@ -201,10 +206,10 @@ clear. For a complete host/display rollback boundary, run the new installer
 from a separate clean checkout of the published v2 release. Do not update the
 active `~/klipper` checkout with `git pull` beforehand. First complete the
 [separate package/firmware maintenance](releases/v2.0.1.md#upgrade-and-rollback);
-these commands require BMCU 1.1.2 / 1.0.4 already ready. After v2.0.1 is published:
+these commands require BMCU 1.1.2 / 1.0.4 already ready. After v2.5.0 is published:
 
 ```sh
-git clone --branch v2.0.1 --single-branch \
+git clone --branch v2.5.0 --single-branch \
   https://github.com/bernardokcosta/ender3-v3-se-klipper-bmcu.git \
   "$HOME/klipper-v2-source"
 sudo python3 "$HOME/klipper-v2-source/scripts/ender3-v3-se/install_multicolor.py" \
@@ -279,19 +284,22 @@ and guarded material/color editing. On runout, insert filament in the indicated
 channel and confirm with normal Resume; do not reset the BMCU or print map.
 
 - **Filament / BMCU:** load one of four physical channels, unload the active
-  channel, or confirm **Reset BMCU** after manual filament removal. An uncertain
-  route disables loading but does not hide the guarded reset action.
+  channel, **Purge active channel**, or confirm **Reset BMCU** after manual
+  filament removal. An uncertain route disables loading and purging but does
+  not hide the guarded reset action.
 - **Temperature:** PLA/PETG/TPU preheat, cooldown, nozzle/bed targets and fan.
 - **Move:** homing, axis/extruder adjustments, motor release and the optional
   cutter stop, with its existing clearance confirmation.
 - **Calibration:** CR-Touch Z offset, bed mesh and screw tilt where configured.
+  Each heats the bed to `calibration_bed_temp` (default 60 °C) before homing.
 - **Settings:** select **English / Português** immediately and explicitly save
   configuration when idle to persist it. Saving confirms a Klipper restart.
 - During printing, pause/tune/cancel remain available. A failed paused tool
   change exposes **Recover filament**, not a global BMCU reset. Its guided
   confirmation preserves the pending print map and uses the failed channel.
 
-Without BMCU, the filament menu offers the ordinary single-extruder controls.
+Without BMCU, see [Klipper-only mode](Ender3_V3_SE_Klipper_Only.md): the
+filament menu offers only heated load and unload, with no BMCU text.
 Preheat/cooldown and load/unload are no longer duplicated under Prepare. With
 this integration installed, the display reuses the same backend as Mainsail:
 
@@ -301,6 +309,7 @@ this integration installed, the display reuses the same backend as Mainsail:
 | `PREHEAT_PETG` | Default nozzle/bed: 230/80 °C |
 | `PREHEAT_TPU` | Default nozzle/bed: 230/50 °C |
 | `UNLOAD_ACTIVE_CHANNEL` | Unload the confirmed active BMCU channel |
+| `PURGE_ACTIVE_CHANNEL` | Purge and wipe the loaded channel at the chute, without unloading |
 | `LOAD_CHANNEL_1` through `LOAD_CHANNEL_4` | Load the physical channel |
 | `RESET_BMCU CONFIRM=1` | Reconcile route state after manual removal, outside a print |
 
@@ -320,11 +329,20 @@ An absent target filament, uncertain route or sensor/route disagreement stops
 the action before heating. Active prints, paused prints and open BMCU print
 contexts must be finished before using these manual controls.
 
+**Purge active channel** (or `PURGE_ACTIVE_CHANNEL`) uses the same homing,
+230 °C heating and chute positioning, then purges `purge_mm` of the loaded
+channel with feeder assistance and runs the configured wipe. It neither
+unloads nor loads, and keeps the route loaded, which is useful to clean the
+nozzle or refresh the color. An empty route does nothing; cancellation from the
+screen stops the feeder and restores the G-code state.
+
 With this integration loaded, idle hotend commands `M104`, `M109` and
 `SET_HEATER_TEMPERATURE HEATER=extruder` park over the chute **before** applying
 a target above `preheat_park_threshold` (default 150 °C). Screen filament heating
-uses the same preparation. These standalone commands do not home automatically:
-missing references, an unsafe cutter or failed positioning blocks the new target.
+uses the same preparation. These standalone commands do not home automatically.
+Without XYZ references there is no known chute position, so the target is
+applied in place without parking and without requiring `G28`. When homed, an
+unsafe cutter or failed positioning blocks the new target.
 Repeated heating at the chute does not keep raising Z. Bed/other-hotend targets,
 cooldown and targets at or below the threshold do not park. Temperature changes
 during printing or a pause do not move the head; the existing print-start and
@@ -357,11 +375,11 @@ removable G-code macro among these operational paths:
 | --- | --- |
 | `PAUSE`, `RESUME`, `CANCEL_PRINT` | Print lifecycle, guarded recovery and safe cancellation |
 | `LOAD_FILAMENT`, `UNLOAD_FILAMENT` | Ordinary extruder controls and the template's generic callbacks |
-| `PREHEAT_*`, `LOAD_CHANNEL_*`, `UNLOAD_ACTIVE_CHANNEL` | Mainsail buttons sharing the display backend |
+| `PREHEAT_*`, `LOAD_CHANNEL_*`, `UNLOAD_ACTIVE_CHANNEL`, `PURGE_ACTIVE_CHANNEL` | Mainsail buttons sharing the display backend |
 | `BMCU_PREPARE_ENDER`, `BMCU_RELEASE_ENDER` | Native endpoint capture/pullback callbacks; not manual load buttons |
 | `BMCU_SETUP_MULTICOLOR` | Explicit one-time endpoint commissioning, not startup automation |
 | `ENDER_START_MULTICOLOR`, `ENDER_END_MULTICOLOR` | Orca start/end entry points |
-| `ENDER_START_PRINT`, `ENDER_END_PRINT` | Single-color start and shared print-end behavior |
+| `ENDER_START_PRINT`, `ENDER_END_PRINT` | Single-color start and shared print-end behavior, with or without BMCU |
 | `CUTTER_SERVO`, `TEST_CUTTER`, `RESET_BMCU` | Guarded manual calibration, mechanical test and recovery |
 | `_...` settings/validation/body macros | Hidden implementation/calibration helpers, still called internally |
 | `BMCU_SETUP_ENDER`, `BMCU_TOOLHEAD_PREPARE`, `BMCU_BEFORE_PULLBACK` | Older uncommissioned template only; do not run its setup over the validated endpoint |

@@ -81,11 +81,11 @@ instalação existente, prepare a fonte publicada da v2 separadamente para que o
 instalador preserve o checkout anterior inteiro do host/display. **Não atualize
 primeiro o checkout ativo com `git pull`.** Conclua antes a
 [manutenção de pacote/firmware](releases/v2.0.1.md#upgrade-and-rollback).
-Depois que a v2.0.1 for publicada e
+Depois que a v2.5.0 for publicada e
 após confirmar que o GPIO proposto está livre:
 
 ```sh
-git clone --branch v2.0.1 --single-branch \
+git clone --branch v2.5.0 --single-branch \
   https://github.com/bernardokcosta/ender3-v3-se-klipper-bmcu.git \
   "$HOME/klipper-v2-source"
 sudo python3 "$HOME/klipper-v2-source/scripts/ender3-v3-se/install_multicolor.py" \

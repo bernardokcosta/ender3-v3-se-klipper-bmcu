@@ -82,7 +82,7 @@ class DisplayUI:
                 int(self.status.get("bed_temp", 0)),
                 int(self.status.get("bed_target", 0)),
                 self.status.get("display_message") or
-                self.status.get("bmcu_label", "BMCU unavailable"))
+                self.status.get("bmcu_label", ""))
 
     def _draw_footer(self, force=False):
         signature = self._footer_signature()
@@ -156,9 +156,11 @@ class DisplayUI:
         self._text(8, 154, "Z %7.2f" % (signature[8],),
                       self.FOREGROUND, self.BACKGROUND,
                       self.lcd.FONT_8X16, True, 18)
-        self._text(120, 154, self.status.get("bmcu_label", "BMCU absent"),
-                      self.ACCENT, self.BACKGROUND,
-                      self.lcd.FONT_8X16, True, 14)
+        bmcu_label = self.status.get("bmcu_label", "")
+        if bmcu_label:
+            # Klipper-only installations leave this area empty.
+            self._text(120, 154, bmcu_label, self.ACCENT, self.BACKGROUND,
+                       self.lcd.FONT_8X16, True, 14)
         progress = max(0, min(100, signature[9]))
         self._fill(self.PANEL_ALT, 8, 184, 231, 207)
         if progress:
@@ -270,10 +272,10 @@ class DisplayUI:
         if status["recovery_pending"]:
             self.show_recovery_menu()
             return
-        if status["bmcu_available"] or self.owner.printer.lookup_object(
-                "bmcu", None) is not None:
+        if self.owner.bmcu_enabled():
             self.show_bmcu_menu()
             return
+        # Klipper-only: heat, then feed or withdraw with the stock extruder.
         items = [
             MenuItem("Load filament", self.request_load),
             MenuItem("Unload filament", lambda: self._run_and_report(
@@ -283,7 +285,7 @@ class DisplayUI:
         self.show_menu("FILAMENT", items, self.show_main_menu)
 
     def request_load(self):
-        if self.owner.bmcu_available():
+        if self.owner.bmcu_enabled():
             self.show_bmcu_menu()
         else:
             self._run_and_report(self.owner.load_filament, "Load macro started")
@@ -303,6 +305,11 @@ class DisplayUI:
         items.append(MenuItem("Unload active channel", lambda:
                               self._run_and_report(self.owner.bmcu_unload),
                                available))
+        items.append(MenuItem(
+            "Purge active channel", lambda: self._run_and_report(
+                self.owner.bmcu_purge),
+            available and status["bmcu_channel"] is not None
+            and self.owner.command_available("BMCU_ENDER_MANUAL")))
         reset_available = (status["bmcu_available"] and idle
                            and not status["bmcu_busy"]
                            and not self.owner.is_operation_busy()
@@ -310,7 +317,8 @@ class DisplayUI:
         items.append(MenuItem("Reset BMCU", self.confirm_bmcu_reset,
                               reset_available))
         if not available:
-            items.append(MenuItem("BMCU unavailable", None, False))
+            # Keep the reason visible within the six-row screen.
+            items.insert(0, MenuItem("BMCU unavailable", None, False))
         items.append(self._back_item(self.show_main_menu))
         self.show_menu("FILAMENT / BMCU", items, self.show_main_menu)
 

@@ -809,9 +809,27 @@ class FilamentOperationTest(unittest.TestCase):
 
     def test_uncalibrated_configuration_blocks_before_heating(self):
         h = FilamentHarness(calibrated=False)
+        settings = h.printer.objects["gcode_macro _ENDER_FILAMENT_SETTINGS"]
+        settings.variables["calibrated"] = 0
         self.assertFalse(h.display.load_filament()[0])
         self.assertEqual(0., h.extruder.target)
         self.assertEqual([], h.moves)
+
+    def test_klipper_only_defaults_load_and_unload_without_calibration(self):
+        # Shipped defaults work with the stock extruder; no BMCU values.
+        h = FilamentHarness(calibrated=False)
+        self.assertTrue(h.display.load_filament()[0])
+        self.assertEqual(200., h.extruder.target)
+        h.heat()
+        h.tick()
+        self.assertAlmostEqual(90., sum(mm for mm, speed in h.moves))
+        self.assertTrue(all(0 < mm <= 10 for mm, speed in h.moves))
+        h.moves = []
+        self.assertTrue(h.display.unload_filament()[0])
+        h.tick(2.)
+        self.assertAlmostEqual(-100., sum(mm for mm, speed in h.moves))
+        self.assertGreater(h.moves[0][0], 0.)
+        self.assertIsNone(h.display.operation)
 
     def test_invalid_temperature_never_heats_or_extrudes(self):
         for value in (0, 100, 270, float("nan"), float("inf")):
@@ -1295,6 +1313,134 @@ class DisplayLanguageTest(unittest.TestCase):
                          translate("Home X before moving it", "pt_BR"))
         self.assertEqual("Custom diagnostic",
                          translate("Custom diagnostic", "pt_BR"))
+
+    def test_klipper_only_screen_has_no_bmcu_text(self):
+        for language in ("en", "pt_BR"):
+            with self.subTest(language=language):
+                h, ui, transport = self.make_ui(language)
+                status = h.display._bmcu_status(0.)
+                self.assertEqual("", status["bmcu_label"])
+                ui.status = dict(status, print_state="standby")
+                ui.show_dashboard()
+                ui.show_main_menu()
+                ui.show_filament_menu()
+                self.assertEqual(
+                    [translate(label, language) for label in
+                     ("Load filament", "Unload filament", "< Back")],
+                    [item.label for item in ui.items])
+                for text in self.text_frames(transport):
+                    self.assertNotIn("BMCU", text)
+                h.display.transport = types.SimpleNamespace(
+                    get_status=lambda: {})
+                h.display.ready = True
+                self.assertEqual("klipper",
+                                 h.display.get_status(0.)["filament_mode"])
+
+    def test_explicit_klipper_mode_hides_a_loaded_bmcu_object(self):
+        h, ui, transport = self.make_ui("en")
+        h.add_bmcu(loaded=[1])
+        self.assertTrue(h.display.bmcu_enabled())
+        h.display.filament_mode = "klipper"
+        self.assertFalse(h.display.bmcu_enabled())
+        self.assertEqual("", h.display._bmcu_status(0.)["bmcu_label"])
+        ui.show_filament_menu()
+        self.assertNotIn("FILAMENT / BMCU", self.text_frames(transport))
+        self.assertIn("Load filament", [item.label for item in ui.items])
+
+    def test_filament_mode_is_validated_against_the_configuration(self):
+        path = os.path.join(
+            ROOT, "config", "printer-creality-ender3-v3-se-gd32f303-2023.cfg")
+        reader = ConfigFileReader()
+        for mode, bmcu, error in (("klipper", True, "requires removing"),
+                                  ("bmcu", False, "requires the BMCU"),
+                                  ("klipper", False, None),
+                                  ("auto", True, None)):
+            with self.subTest(mode=mode, bmcu=bmcu):
+                cfg = reader.build_fileconfig_with_includes(
+                    reader.read_config_file(path), path)
+                cfg.set("e3v3se_display", "filament_mode", mode)
+                if bmcu:
+                    cfg.add_section("bmcu")
+                printer = FakePrinter()
+                printer.objects["gcode"] = GCodeDispatch(printer)
+                for name in ("virtual_sdcard", "pause_resume",
+                             "display_status", "manual_probe"):
+                    printer.objects[name] = mock.Mock()
+                config = ConfigWrapper(printer, cfg, {}, "e3v3se_display")
+                keys = types.ModuleType("extras.display.menu_keys")
+                keys.MenuKeys = mock.Mock()
+                with mock.patch("extras.e3v3se_display.DisplayTransport"), \
+                        mock.patch.dict(sys.modules,
+                                        {"extras.display.menu_keys": keys}):
+                    if error is None:
+                        display = E3V3SEDisplay(config)
+                        self.assertEqual(mode, display.filament_mode)
+                        self.assertEqual(60., display.calibration_bed_temp)
+                    else:
+                        with self.assertRaisesRegex(Exception, error):
+                            E3V3SEDisplay(config)
+
+    def test_purge_runs_only_for_the_confirmed_loaded_channel(self):
+        h, ui, _ = self.make_ui("en")
+        h.add_bmcu()
+        calls = []
+        h.gcode.register_command('BMCU_ENDER_MANUAL', lambda cmd:
+            calls.append(cmd.get_command_parameters()))
+        ui.show_filament_menu()
+        purge = next(item for item in ui.items
+                     if item.label == "Purge active channel")
+        self.assertFalse(purge.enabled)
+        self.assertFalse(h.display.bmcu_purge()[0])
+        h.add_bmcu(loaded=[2])
+        h.gcode.register_command('BMCU_ENDER_MANUAL', None)
+        h.gcode.register_command('BMCU_ENDER_MANUAL', lambda cmd:
+            calls.append(cmd.get_command_parameters()))
+        ui.show_filament_menu()
+        purge = next(item for item in ui.items
+                     if item.label == "Purge active channel")
+        self.assertTrue(purge.enabled)
+        purge.callback()
+        self.assertEqual("Purging channel 3", h.display.operation_message)
+        self.assertTrue(h.display.is_operation_busy())
+        h.printer.reactor.callbacks.pop()(0.)
+        self.assertEqual([{'ACTION': 'PURGE'}], calls)
+        self.assertFalse(h.display.is_operation_busy())
+        self.assertEqual("Canal 3: 43.8 mm purgados sem descarregar.",
+                         translate("Channel 3: purged 43.8 mm without "
+                                   "unloading.", "pt_BR"))
+
+    def test_bed_calibrations_preheat_the_bed_before_homing(self):
+        h, ui, transport = self.make_ui("en")
+        bed = {"target": 0.}
+        h.display.heater_bed = types.SimpleNamespace(
+            get_status=lambda time: dict(bed))
+        h.display.calibration_bed_temp = 60.
+        scripts = []
+        h.display._execute = lambda text: (scripts.append(text) or True, "")
+        for method, command in ((h.display.probe_calibrate, "PROBE_CALIBRATE"),
+                                (h.display.bed_mesh_calibrate,
+                                 "BED_MESH_CALIBRATE"),
+                                (h.display.screws_tilt,
+                                 "SCREWS_TILT_CALCULATE")):
+            with self.subTest(command=command):
+                self.assertTrue(method()[0])
+                self.assertEqual("M190 S60\nG28\n" + command, scripts[-1])
+        self.assertIn("BED PREHEAT", self.text_frames(transport))
+        bed["target"] = 80.
+        h.display.bed_mesh_calibrate()
+        self.assertEqual("M190 S80\nG28\nBED_MESH_CALIBRATE", scripts[-1])
+        h.display.calibration_bed_temp = 0.
+        h.display.probe_calibrate()
+        self.assertEqual("G28\nPROBE_CALIBRATE", scripts[-1])
+        h.display.calibration_bed_temp = 60.
+        count = len(scripts)
+        for state in ("printing", "paused"):
+            h.state = state
+            self.assertFalse(h.display.bed_mesh_calibrate()[0])
+        h.state = "standby"
+        h.display.bmcu_session = {"cancelled": False}
+        self.assertFalse(h.display.probe_calibrate()[0])
+        self.assertEqual(count, len(scripts))
 
     def test_offline_bmcu_menu_does_not_execute_channel_actions(self):
         h, ui, transport = self.make_ui("en")

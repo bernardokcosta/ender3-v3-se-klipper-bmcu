@@ -63,6 +63,65 @@ class AquecimentoTests(unittest.TestCase):
                 if macro == 'ENDER_START_PRINT':
                     self.assertEqual([5.6, 20], bancada.position[:2])
 
+    def render_single_color(self, macro, printer):
+        parser = configparser.RawConfigParser()
+        parser.read(ROOT / 'config/ender3-v3-se-validada/impressao.cfg')
+        ambiente = Environment(
+            block_start_string='{%', block_end_string='%}',
+            variable_start_string='{', variable_end_string='}',
+        )
+
+        def fail(text):
+            raise RuntimeError(text)
+
+        texto = ambiente.from_string(
+            parser['gcode_macro ' + macro]['gcode']
+        ).render(params={'BED_TEMP': 60, 'NOZZLE_TEMP': 210},
+                 printer=printer, action_raise_error=fail)
+        return [linha.strip() for linha in texto.splitlines()
+                if linha.strip()]
+
+    def test_klipper_only_start_draws_prime_line_then_brushes(self):
+        linhas = self.render_single_color('ENDER_START_PRINT', {
+            'gcode': {'commands': {'_ENDER_FRONT_BRUSH': {}}},
+        })
+        self.assertFalse([linha for linha in linhas if 'BMCU' in linha])
+        self.assertEqual('_ENDER_FRONT_BRUSH MODE=ARM', linhas[0])
+        self.assertEqual('_ENDER_FRONT_BRUSH MODE=START', linhas[-1])
+        home = linhas.index('G28')
+        corner = linhas.index('G1 X5 Y20 F6000')
+        heat = linhas.index('M109 S210.0')
+        prime = linhas.index('G1 Y190 E15 F1200')
+        self.assertLess(home, corner)
+        self.assertLess(corner, heat)
+        self.assertLess(heat, prime)
+        self.assertIn('M104 S150', linhas)
+        sem_escova = self.render_single_color('ENDER_START_PRINT', {
+            'gcode': {'commands': {}},
+        })
+        self.assertFalse([l for l in sem_escova if 'FRONT_BRUSH' in l])
+
+    def test_klipper_only_end_does_not_call_bmcu(self):
+        toolhead = {'homed_axes': 'xyz', 'axis_maximum': {'z': 250},
+                    'position': {'z': 5}}
+        linhas = self.render_single_color('ENDER_END_PRINT', {
+            'gcode': {'commands': {}}, 'toolhead': toolhead,
+        })
+        self.assertNotIn('BMCU_STOP', linhas)
+        self.assertIn('TURN_OFF_HEATERS', linhas)
+        linhas = self.render_single_color('ENDER_END_PRINT', {
+            'gcode': {'commands': {'BMCU_STOP': {}}}, 'toolhead': toolhead,
+        })
+        self.assertIn('BMCU_STOP', linhas)
+
+    def test_installer_keeps_the_dual_mode_single_color_start(self):
+        atual = (
+            ROOT / 'config/ender3-v3-se-validada/impressao.cfg'
+        ).read_text()
+        self.assertEqual(atual, installer.corrigir_aquecimento_inicio(
+            atual, 'ENDER_START_PRINT', monocor=True
+        ))
+
     def test_posicionamento_frio_nao_libera_extrusao_nem_muda_alvo(self):
         bancada = ManualBench()
         bancada.obj.posicionar_para_aquecimento(Gcmd())
@@ -102,7 +161,7 @@ class AquecimentoTests(unittest.TestCase):
 
     def test_migracao_monocor_preserva_linha_de_preparacao(self):
         atual = (
-            ROOT / 'config/ender3-v3-se-validada/impressao.cfg'
+            ROOT / 'test/bmcu_integracao/fixtures/impressao_bmcu_v2.cfg'
         ).read_text()
         antigo = atual.replace('  ' + COMANDO + '\n', '').replace(
             '  M109 S{nozzle_temp}\n  G1 X5 Y20 F6000\n',
@@ -153,7 +212,7 @@ class AquecimentoTests(unittest.TestCase):
 
     def test_migracao_monocor_com_bico_preserva_variavel_e_preparacao(self):
         atual = (
-            ROOT / 'config/ender3-v3-se-validada/impressao.cfg'
+            ROOT / 'test/bmcu_integracao/fixtures/impressao_bmcu_v2.cfg'
         ).read_text().replace('nozzle_temp', 'bico')
         antigo = atual.replace('  ' + COMANDO + '\n', '').replace(
             '  M109 S{bico}\n  G1 X5 Y20 F6000\n',

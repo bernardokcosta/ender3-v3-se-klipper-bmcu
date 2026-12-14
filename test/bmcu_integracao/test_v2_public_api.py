@@ -123,6 +123,7 @@ class V2PublicApiTests(unittest.TestCase):
         self.assertIn('CUTTER_SERVO', macros)
         self.assertIn('LOAD_CHANNEL_1', macros)
         self.assertIn('UNLOAD_ACTIVE_CHANNEL', macros)
+        self.assertIn('PURGE_ACTIVE_CHANNEL', macros)
         section = 'gcode_macro _BMCU_ENDER_CUTTER_SETTINGS'
         self.assertIn(section, parser.sections())
         settings = parser[section]

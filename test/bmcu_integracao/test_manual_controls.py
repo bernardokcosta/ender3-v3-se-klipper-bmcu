@@ -119,6 +119,68 @@ class ManualControlsTests(unittest.TestCase):
         self.assertLess(home, purge)
         self.assertLessEqual(purge, unload)
 
+    def test_purge_extrudes_and_wipes_loaded_channel_without_route_change(
+        self,
+    ):
+        b = ManualBench(loaded=2, hot=True)
+        command = Gcmd(ACTION='PURGE')
+        b.obj.manual_filament(command)
+        self.assertAlmostEqual(70.0, b.e)
+        self.assertFalse(any(c.startswith(('BMCU_LOAD', 'BMCU_UNLOAD'))
+                             for c in b.commands))
+        self.assertEqual(protocol.ROUTE_LOADED,
+                         b.device.status['route_state'][2])
+        self.assertEqual([-4.0, 123.0], b.position[:2])
+        self.assertIn(protocol.MOTION_ON_USE, b.actuators)
+        self.assertEqual('parar', b.actuators[-1])
+        self.assertIn('RESTORE_GCODE_STATE NAME=BMCU_ENDER_MANUAL', b.commands)
+        self.assertIn('Channel 3: purged 70.0 mm', command.messages[-1])
+        self.assertIsNone(b.obj.manual_operation)
+
+    def test_purge_homes_and_heats_before_extruding(self):
+        b = ManualBench(loaded=0)
+        b.homed_axes = ''
+        b.obj.manual_filament(Gcmd(ACTION='PURGE'))
+        home = b.commands.index('G28')
+        heat = next(i for i, c in enumerate(b.commands)
+                    if c.startswith('SET_HEATER_TEMPERATURE'))
+        extrude = next(i for i, c in enumerate(b.commands)
+                       if c.startswith('G1 E'))
+        self.assertLess(home, heat)
+        self.assertLess(heat, extrude)
+        self.assertEqual(230, b.target)
+
+    def test_empty_purge_does_not_heat_home_or_move(self):
+        b = ManualBench()
+        command = Gcmd(ACTION='PURGE')
+        b.obj.manual_filament(command)
+        self.assertEqual([], b.commands)
+        self.assertEqual(0, b.target)
+        self.assertIn('nothing to purge', command.messages[0])
+
+    def test_purge_failure_stops_feeder_and_restores_state(self):
+        b = ManualBench(loaded=1, hot=True)
+        b.present = False
+        with self.assertRaisesRegex(RuntimeError, 'disagree'):
+            b.obj.manual_filament(Gcmd(ACTION='PURGE'))
+        self.assertEqual([], b.commands)
+        b = ManualBench(loaded=1, hot=True)
+        b.display = types.SimpleNamespace(bmcu_session={'cancelled': False})
+        original = b.execute
+
+        def cancel_during_purge(text):
+            original(text)
+            if text.startswith('G1 E'):
+                b.display.bmcu_session['cancelled'] = True
+        b.execute = cancel_during_purge
+        b.gcode.run_script_from_command = cancel_during_purge
+        with self.assertRaisesRegex(RuntimeError, 'cancelled'):
+            b.obj.manual_filament(Gcmd(ACTION='PURGE'))
+        self.assertLess(b.e, 70.0)
+        self.assertEqual('parar', b.actuators[-1])
+        self.assertIn('RESTORE_GCODE_STATE NAME=BMCU_ENDER_MANUAL', b.commands)
+        self.assertIsNone(b.obj.manual_operation)
+
     def test_hot_nozzle_does_not_wait_for_heating(self):
         b = ManualBench(hot=True)
         b.obj.manual_filament(Gcmd(ACTION='LOAD', CHANNEL=2))

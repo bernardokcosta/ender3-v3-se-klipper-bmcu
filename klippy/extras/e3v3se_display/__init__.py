@@ -96,6 +96,26 @@ class E3V3SEDisplay:
                           maxval=int(self.max_hotend_temp)),
             config.getint("preheat_tpu_bed", 50, minval=0,
                           maxval=int(self.max_bed_temp)))
+        # Bed target used before CR-Touch Z offset, mesh and screw checks.
+        # Zero disables the automatic calibration preheat.
+        self.calibration_bed_temp = config.getfloat(
+            "calibration_bed_temp", 60., minval=0., maxval=self.max_bed_temp)
+        # "auto" follows the configuration: BMCU controls appear only when
+        # BMCU-Klipper's [bmcu] section is loaded. "klipper" and "bmcu"
+        # make the intended installation explicit and are validated here.
+        self.filament_mode = config.getchoice(
+            "filament_mode", {"auto": "auto", "klipper": "klipper",
+                              "bmcu": "bmcu"}, "auto")
+        bmcu_sections = [name for name in ("bmcu", "bmcu_ender_integration")
+                         if config.has_section(name)]
+        if self.filament_mode == "klipper" and bmcu_sections:
+            raise config.error(
+                "filament_mode: klipper requires removing the BMCU "
+                "configuration (%s)" % ", ".join(
+                    "[%s]" % name for name in bmcu_sections))
+        if self.filament_mode == "bmcu" and not config.has_section("bmcu"):
+            raise config.error(
+                "filament_mode: bmcu requires the BMCU-Klipper [bmcu] section")
 
         self.transport = DisplayTransport(config, self._handle_display_data)
         self.lcd = TJC3224(self.transport)
@@ -247,15 +267,27 @@ class E3V3SEDisplay:
         status.update(self._bmcu_status(eventtime))
         return status
 
+    def bmcu_enabled(self):
+        """Return True when the screen must offer BMCU controls."""
+        mode = getattr(self, "filament_mode", "auto")
+        if mode == "klipper":
+            return False
+        return (mode == "bmcu"
+                or self.printer.lookup_object("bmcu", None) is not None)
+
     def _bmcu_status(self, eventtime):
+        # Klipper-only installations show no BMCU label or state at all.
         result = {"bmcu_available": False, "bmcu_busy": False,
-                  "bmcu_channel": None, "bmcu_label": "BMCU absent",
+                  "bmcu_channel": None, "bmcu_label": "",
                   "bmcu_uncertain": True, "cutter_uncertain": False,
                   "refill_pending": False, "refill_channel": -1,
                   "recovery_pending": False, "recovery_channel": -1,
                   "recovery_tool": -1, "recovery_error": ""}
         bmcu = self.printer.lookup_object("bmcu", None)
+        if not self.bmcu_enabled():
+            return result
         if bmcu is None:
+            result["bmcu_label"] = "BMCU absent"
             return result
         try:
             status = bmcu.get_status(eventtime)
@@ -364,6 +396,14 @@ class E3V3SEDisplay:
             return False, "No confirmed loaded BMCU channel"
         return self._start_bmcu("UNLOAD", status["bmcu_channel"])
 
+    def bmcu_purge(self):
+        status = self._bmcu_status(self.reactor.monotonic())
+        if not self.command_available("BMCU_ENDER_MANUAL"):
+            return False, "Install the matching BMCU integration to purge"
+        if status["bmcu_channel"] is None:
+            return False, "No confirmed loaded BMCU channel"
+        return self._start_bmcu("PURGE", status["bmcu_channel"])
+
     def _start_bmcu(self, action, channel):
         self._install_resume_guard(self.reactor.monotonic())
         status = self._bmcu_status(self.reactor.monotonic())
@@ -375,6 +415,8 @@ class E3V3SEDisplay:
                 self.reactor.monotonic()).get("state") == "printing":
             return False, "Pause the print before using channels"
         manual = self.command_available("BMCU_ENDER_MANUAL")
+        if action == "PURGE" and not manual:
+            return False, "Install the matching BMCU integration to purge"
         if not manual:
             validated = self._execute(
                 "_ENDER_VALIDATE_BMCU\n_ENDER_VALIDATE_FILAMENT ACTION=LOAD\n"
@@ -384,9 +426,12 @@ class E3V3SEDisplay:
         session = {"action": action, "channel": channel, "cancelled": False,
                    "manual": manual}
         self.bmcu_session = session
-        self.operation_message = ("BMCU: channel %d" % (channel + 1)
-                                  if channel is not None
-                                  else "Unloading filament")
+        if action == "PURGE":
+            self.operation_message = "Purging channel %d" % (channel + 1)
+        elif channel is not None:
+            self.operation_message = "BMCU: channel %d" % (channel + 1)
+        else:
+            self.operation_message = "Unloading filament"
         self.ui.show_operation()
         self.reactor.register_callback(
             lambda eventtime: self._run_bmcu(session))
@@ -601,14 +646,41 @@ class E3V3SEDisplay:
             "RESTORE_GCODE_STATE NAME=E3V3SE_DISPLAY_MOVE")
         return move_result if not move_result[0] else restore_result
 
+    def calibration_preheat_target(self):
+        """Bed target to reach before a bed calibration, or None."""
+        wanted = getattr(self, "calibration_bed_temp", 60.)
+        if wanted <= 0.:
+            return None
+        current = self.heater_bed.get_status(
+            self.reactor.monotonic()).get("target", 0.)
+        # Keep a hotter target chosen for the material, e.g. PETG.
+        return max(wanted, current)
+
+    def _bed_calibration(self, command):
+        if self.is_operation_busy():
+            return False, "Complete or cancel the filament operation"
+        state = self.print_stats.get_status(self.reactor.monotonic())["state"]
+        if state in ("printing", "paused", "pause"):
+            return False, "Finish or cancel the print before calibrating."
+        target = self.calibration_preheat_target()
+        script = "G28\n" + command
+        if target is not None:
+            # Probe the bed at its working temperature, as in a print.
+            self.ui.show_message(
+                "BED PREHEAT", "Heating bed to %d C before calibration"
+                % int(round(target)), self.ui.show_calibration_menu,
+                self.ui.WARNING)
+            script = "M190 S%.0f\n%s" % (target, script)
+        return self._execute(script)
+
     def probe_calibrate(self):
-        return self._execute("G28\nPROBE_CALIBRATE")
+        return self._bed_calibration("PROBE_CALIBRATE")
 
     def bed_mesh_calibrate(self):
-        return self._execute("G28\nBED_MESH_CALIBRATE")
+        return self._bed_calibration("BED_MESH_CALIBRATE")
 
     def screws_tilt(self):
-        return self._execute("G28\nSCREWS_TILT_CALCULATE")
+        return self._bed_calibration("SCREWS_TILT_CALCULATE")
 
     def load_filament(self):
         if not self.command_available("LOAD_FILAMENT"):
@@ -618,7 +690,7 @@ class E3V3SEDisplay:
         return self._execute("LOAD_FILAMENT")
 
     def unload_filament(self):
-        if self.bmcu_available():
+        if self.bmcu_enabled():
             return self.bmcu_unload()
         if not self.command_available("UNLOAD_FILAMENT"):
             return False, "Configure the UNLOAD_FILAMENT macro"
@@ -661,7 +733,7 @@ class E3V3SEDisplay:
         if not wait and bmcu["bmcu_busy"]:
             return False, "BMCU is busy"
         if (not wait and action in ("LOAD", "UNLOAD")
-                and self.printer.lookup_object("bmcu", None) is not None
+                and self.bmcu_enabled()
                 and (not bmcu["bmcu_available"]
                      or bmcu["bmcu_channel"] is not None
                      or bmcu.get("bmcu_uncertain"))):
@@ -973,6 +1045,8 @@ class E3V3SEDisplay:
                        "display_ready": self.ready,
                        "material": self.material,
                        "language": self.language,
+                       "filament_mode": ("bmcu" if self.bmcu_enabled()
+                                         else "klipper"),
                        "operation_busy": self.is_operation_busy(),
                        "operation": self.operation_message})
         return status

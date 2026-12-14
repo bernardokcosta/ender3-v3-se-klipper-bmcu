@@ -16,6 +16,8 @@ BUILD = (import_module('panel_build', BUILD_PATH)
 INSTALL_PATH = ROOT / 'scripts/ender3-v3-se/install_mainsail_panel.py'
 INSTALL = (import_module('panel_install', INSTALL_PATH)
            if INSTALL_PATH.exists() else None)
+# Packaging validates provenance against the repository release version.
+RELEASE = (ROOT / 'VERSION').read_text().strip()
 
 
 class MainsailOverlayTests(unittest.TestCase):
@@ -29,15 +31,15 @@ class MainsailOverlayTests(unittest.TestCase):
 
     def test_provenance_covers_translations_and_the_build_recipe(self):
         self.assertTrue(hasattr(BUILD, 'build_provenance'))
-        before = BUILD.build_provenance('2.0.1')
+        before = BUILD.build_provenance(RELEASE)
         with tempfile.TemporaryDirectory() as temporary:
             overlay = Path(temporary) / 'overlay'
             shutil.copytree(BUILD.OVERLAY, overlay)
             with patch.object(BUILD, 'OVERLAY', overlay):
-                self.assertEqual(before, BUILD.build_provenance('2.0.1'))
+                self.assertEqual(before, BUILD.build_provenance(RELEASE))
                 with (overlay / 'locales/pt.json').open('a') as stream:
                     stream.write('\n')
-                after = BUILD.build_provenance('2.0.1')
+                after = BUILD.build_provenance(RELEASE)
                 self.assertNotEqual(before['overlay_sha256'],
                                     after['overlay_sha256'])
         self.assertEqual(64, len(before['recipe_sha256']))
@@ -71,7 +73,7 @@ class MainsailOverlayTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             self.source(root)
-            BUILD.apply_overlay(root, '2.0.1')
+            BUILD.apply_overlay(root, RELEASE)
             panel_path = root / 'src/components/panels/BmcuPanel.vue'
             self.assertTrue(panel_path.is_file())
             self.assertIn('BmcuPanel',
@@ -85,7 +87,7 @@ class MainsailOverlayTests(unittest.TestCase):
                 data = json.loads(path.read_text())
                 self.assertIn('Refill', data['Panels']['BmcuPanel'])
             data = json.loads((root / 'public/bmcu-build.json').read_text())
-            self.assertEqual('2.0.1', data['release'])
+            self.assertEqual(RELEASE, data['release'])
             self.assertEqual('2.19.0', data['mainsail_version'])
 
     def test_incompatible_source_fails_without_partial_changes(self):
@@ -98,7 +100,7 @@ class MainsailOverlayTests(unittest.TestCase):
             before = {p.relative_to(root): p.read_bytes()
                       for p in root.rglob('*') if p.is_file()}
             with self.assertRaises(ValueError):
-                BUILD.apply_overlay(root, '2.0.1')
+                BUILD.apply_overlay(root, RELEASE)
             after = {p.relative_to(root): p.read_bytes()
                      for p in root.rglob('*') if p.is_file()}
             self.assertEqual(before, after)
@@ -112,7 +114,7 @@ class MainsailOverlayTests(unittest.TestCase):
             (dist / 'index.html').write_text('<title>Mainsail</title>')
             (dist / 'app.js').write_text('const card = "BMCU";\n')
             (dist / 'bmcu-build.json').write_text(json.dumps(
-                BUILD.build_provenance('2.0.1')))
+                BUILD.build_provenance(RELEASE)))
             for name in ('Mainsail-LICENSE', 'Ender-Integration-LICENSE'):
                 (dist / name).write_bytes((ROOT / 'COPYING').read_bytes())
             first = BUILD.package_panel(dist, root / 'first.zip')
@@ -137,7 +139,7 @@ class MainsailInstallTests(unittest.TestCase):
         (dist / 'index.html').write_text('<title>Mainsail</title>new')
         (dist / 'app.js').write_text('const panel = "BMCU";')
         (dist / 'bmcu-build.json').write_text(json.dumps(
-            BUILD.build_provenance('2.0.1')))
+            BUILD.build_provenance(RELEASE)))
         for name in ('Mainsail-LICENSE', 'Ender-Integration-LICENSE'):
             (dist / name).write_bytes((ROOT / 'COPYING').read_bytes())
         archive = root / 'panel.zip'

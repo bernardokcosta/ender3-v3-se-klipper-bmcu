@@ -5,7 +5,7 @@
 <a id="supported-versions"></a>
 ## Versões suportadas
 
-A sobreposição 2.0.1 usa Mainsail **2.19.0**, commit
+A sobreposição 2.5.0 usa Mainsail **2.19.0**, commit
 `5fb9e77fb9f4e60cf0725d9dc7f57cf7b84bbd70`, e a integração Ender com
 BMCU-Klipper **1.1.2** / firmware **1.0.4**. É um componente nativo do dashboard,
 não iframe, segundo servidor ou substituto do pacote BMCU oficial.
@@ -74,7 +74,7 @@ python3 scripts/ender3-v3-se/install_mainsail_panel.py \
 
 O rollback recusa descartar alterações posteriores de arquivos/diretórios,
 inclusive tema/configuração particulares. Revise as alterações em vez de
-apagá-las para forçar o rollback. Mantenha a fonte 2.0.1 correspondente para
+apagá-las para forçar o rollback. Mantenha a fonte 2.5.0 correspondente para
 usar esse utilitário.
 
 O atualizador comum do Mainsail substitui este build e remove o cartão. Revise

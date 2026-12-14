@@ -61,6 +61,12 @@ A configuração de referência exige `[virtual_sdcard]`, `[pause_resume]` e
 `[display_status]`. Essas seções já estão incluídas por
 `config/ender3-v3-se/display.cfg`.
 
+O modelo começa no modo somente Klipper: a extrusora original é usada
+diretamente e a tela não mostra controles de BMCU. Para imprimir em uma cor com
+a linha de purga original e a escova frontal opcional, siga o
+[modo somente Klipper](Ender3_V3_SE_Klipper_Only.md). A BMCU continua opcional
+e é instalada à parte.
+
 <a id="deterministic-firmware-build"></a>
 ## Compilação determinística do firmware
 
@@ -166,7 +172,7 @@ do firmware e do ambiente. Não grava firmware nem descarta alterações locais
 em arquivos rastreados.
 
 O checkout do host, a MCU da impressora e a MCU Linux opcional são instalações
-separadas. O host mostrar `v2.0.1` não comprova que as MCUs foram atualizadas:
+separadas. O host mostrar `v2.5.0` não comprova que as MCUs foram atualizadas:
 confira `mcu_version` de `mcu` e `mcu host` no Moonraker ou as entradas de conexão
 no `klippy.log`. Atualize a MCU da impressora pelo procedimento com cartão SD
 acima e a MCU Linux pelo [procedimento de compilação/instalação como processo Linux](RPi_microcontroller.md#building-the-micro-controller-code),
@@ -179,10 +185,10 @@ Reutiliza a mesma sequência validada e recusa sintaxe térmica não reconhecida
 antes da ativação. Includes compartilhados externos continuam exigindo revisão
 manual; arquivos aninhados inativos não são migrados.
 
-Depois que a v2.0.1 for publicada:
+Depois que a v2.5.0 for publicada:
 
 ```sh
-git clone --branch v2.0.1 --single-branch \
+git clone --branch v2.5.0 --single-branch \
   https://github.com/bernardokcosta/ender3-v3-se-klipper-bmcu.git \
   "$HOME/klipper-v2-source"
 sudo python3 "$HOME/klipper-v2-source/scripts/ender3-v3-se/install_multicolor.py" \

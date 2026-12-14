@@ -57,6 +57,12 @@ The reference configuration requires `[virtual_sdcard]`, `[pause_resume]`, and
 `[display_status]`. These sections are already included by
 `config/ender3-v3-se/display.cfg`.
 
+The template starts in Klipper-only mode: the stock extruder is used directly
+and the screen shows no BMCU controls. For single-color printing with the
+stock prime line and the optional front brush, follow
+[Klipper-only mode](Ender3_V3_SE_Klipper_Only.md). The BMCU remains optional
+and is installed separately.
+
 ## Deterministic firmware build
 
 The proven compatibility target for this GD32F303 board is Klipper's STM32F103
@@ -154,7 +160,7 @@ and Python requirements; differences are refused for separate firmware and
 environment review. It does not flash firmware or discard tracked local work.
 
 The host checkout, printer MCU and optional Linux MCU are separate installations.
-A host version such as `v2.0.1` does not prove either MCU was updated: check
+A host version such as `v2.5.0` does not prove either MCU was updated: check
 `mcu_version` for both `mcu` and `mcu host` in Moonraker or the connection entries
 in `klippy.log`. Update the printer MCU through the SD-card procedure above and
 the Linux MCU through the [Linux process build/install procedure](RPi_microcontroller.md#building-the-micro-controller-code),
@@ -167,10 +173,10 @@ nested files. It reuses the same validated sequence and refuses unrecognized
 heating syntax before activation. Shared external includes still require manual
 review; inactive nested files are not migrated.
 
-After v2.0.1 is published:
+After v2.5.0 is published:
 
 ```sh
-git clone --branch v2.0.1 --single-branch \
+git clone --branch v2.5.0 --single-branch \
   https://github.com/bernardokcosta/ender3-v3-se-klipper-bmcu.git \
   "$HOME/klipper-v2-source"
 sudo python3 "$HOME/klipper-v2-source/scripts/ender3-v3-se/install_multicolor.py" \
