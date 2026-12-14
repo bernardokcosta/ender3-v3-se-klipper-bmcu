@@ -153,6 +153,17 @@ Em geral, se uma tentativa de sondagem interromper antes de tocar a mesa, isso i
 
 Se a ferramenta de calibração automatizada falhou durante o estágio inicial de "estimativa", então pode-se usar o valor de tap_threshold relatado pela ferramenta como ponto de partida para tentativas manuais. Uma vez concluída uma tentativa de sondagem bem-sucedida, pode-se retornar às etapas principais descritas acima a partir do estágio de "refino".
 
+<a id="using-tap-for-z-height-calibration"></a>
+### Usando o tap para calibrar as alturas Z
+
+Depois que a sondagem "tap" estiver calibrada, é possível realizar a [calibração das alturas Z](#calibrating-z-heights) sem usar o "teste do papel", executando `PROBE_EDDY_CURRENT_CALIBRATE CHIP=my_eddy_probe MANUAL_METHOD=tap`. A ferramenta então usará o ponto de contato do bico encontrado pelo "tap" como a posição Z=0.
+
+Observe que normalmente se executa o "teste do papel" em temperatura ambiente, na expectativa de que a [expansão térmica do hotend](Bed_Level.md#the-paper-test) seja semelhante à espessura do papel.
+
+Por outro lado, ao calibrar as alturas Z com o "tap", normalmente se executa a calibração na temperatura de impressão (ou perto dela), para que as medições sejam feitas após a expansão térmica.
+
+Em ambos os casos, recomenda-se manter temperaturas semelhantes na impressora entre a calibração das alturas Z e as sondagens subsequentes nos métodos padrão, "scan" e "rapid_scan".
+
 <a id="performing-initial-calibration-when-homing-with-probe"></a>
 ### Realizando a calibração inicial ao referenciar com a sonda
 
@@ -188,6 +199,9 @@ Veja a [referência de configuração](Config_Reference.md#temperature_probe) pa
 
 Fabricantes de sondas eddy podem oferecer uma calibração de deriva padrão que pode ser adicionada manualmente à opção `drift_calibration` da seção `[probe_eddy_current]`. Se não oferecerem, ou se a calibração padrão não tiver bom desempenho no seu sistema, o módulo `temperature_probe` oferece um procedimento de calibração manual via comando G-code `TEMPERATURE_PROBE_CALIBRATE`.
 
+<a id="thermal-drift-calibration-procedure"></a>
+### Procedimento de calibração de deriva térmica
+
 Antes de realizar a calibração, o usuário deve ter uma ideia de qual é a temperatura máxima alcançável da bobina da sonda de temperatura. Essa temperatura deve ser usada para definir o parâmetro `TARGET` do comando `TEMPERATURE_PROBE_CALIBRATE`. O objetivo é calibrar na faixa de temperatura mais ampla possível, portanto é desejável começar com a impressora fria e terminar com a bobina na temperatura máxima que ela pode atingir.
 
 Uma vez que um `[temperature_probe]` esteja configurado, as seguintes etapas podem ser seguidas para realizar a calibração de deriva térmica:
@@ -211,11 +225,16 @@ Uma vez que um `[temperature_probe]` esteja configurado, as seguintes etapas pod
 
 Como se pode concluir, o processo de calibração descrito acima é mais desafiador e demorado do que a maioria dos outros procedimentos. Pode exigir prática e várias tentativas para obter uma calibração ideal.
 
+<a id="automating-thermal-drift-calibration-with-tap"></a>
+### Automatizando a calibração de deriva térmica com tap
+
+Se a sondagem "tap" estiver configurada (veja a [calibração do tap](#tap-calibration)), as sondagens manuais podem ser automatizadas adicionando `MANUAL_METHOD=tap` ao comando `TEMPERATURE_PROBE_CALIBRATE` (por exemplo, `TEMPERATURE_PROBE_CALIBRATE PROBE=my_probe TARGET=80 MANUAL_METHOD=tap`). Cada amostra então começa com uma sondagem "tap" na posição de calibração, em vez de um "teste do papel", e as amostras seguintes são coletadas sem interação do usuário à medida que a temperatura da bobina sobe. O bico deve estar limpo, e a bobina da sonda também deve estar acima da mesa na posição de calibração, pois o "tap" é detectado pela bobina da sonda.
+
 <a id="errors-description"></a>
 ## Descrição de erros
 
-<a id="possible-homing-errors-and-actionables"></a>
-### Possíveis erros de referenciamento e ações:
+<a id="possible-homing-errors"></a>
+### Possíveis erros de referenciamento
 
 - Erro de sensor
    - Verifique os registros para erro detalhado
@@ -225,7 +244,8 @@ Como se pode concluir, o processo de calibração descrito acima é mais desafia
 - Dados de leitura inválidos
    - Mesmo que I2C
 
-Possíveis erros de sensor e ações:
+<a id="possible-sensor-errors"></a>
+### Possíveis erros de sensor
 
 - Frequência acima da faixa rígida válida
    - Verifique a configuração de frequência
@@ -248,8 +268,8 @@ Você pode tentar refazer a calibração `LDC_CALIBRATE_DRIVE_CURRENT` na temper
 
 Geralmente, é como uma luz de verificação do motor. Pode indicar um problema.
 
-<a id="possible-tap-errors-and-actionables"></a>
-### Possíveis erros de TAP e ações:
+<a id="possible-tap-errors"></a>
+### Possíveis erros de tap
 
 - elevação insuficiente (A vs B) - janela Z muito pequena recebida pelo código
    - LIFT_SPEED/printer.max_z_velocity muito baixo - deve ser pelo menos 2.5 Recomendado >0.5 RPS. Por motivos de cogging do motor.

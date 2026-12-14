@@ -810,7 +810,7 @@ Os seguintes comandos estão disponíveis quando uma [seção de configuração 
 <a id="probe_accuracy"></a>
 #### PROBE_ACCURACY
 
-`PROBE_ACCURACY [PROBE_SPEED=<mm/s>] [SAMPLES=<count>] [SAMPLE_RETRACT_DIST=<mm>]`: Calcula o máximo, mínimo, média, mediana e desvio padrão de múltiplas amostras de sondagem. Por padrão, 10 SAMPLES são coletadas. Caso contrário, os parâmetros opcionais assumem por padrão sua configuração equivalente na seção de configuração probe.
+`PROBE_ACCURACY [PROBE_SPEED=<mm/s>] [SAMPLES=<count>] [SAMPLE_RETRACT_DIST=<mm>]`: Calcula o máximo, mínimo, média, mediana e desvio padrão de múltiplas amostras de sondagem. Por padrão, 10 SAMPLES são coletadas. Caso contrário, os parâmetros opcionais assumem por padrão sua configuração equivalente na seção de configuração probe. Os resultados também ficam disponíveis no [status probe_accuracy](Status_Reference.md#probe_accuracy).
 
 <a id="probe_calibrate"></a>
 #### PROBE_CALIBRATE
@@ -842,7 +842,7 @@ O comando `Z_OFFSET_APPLY_PROBE` também é estendido para aceitar um parâmetro
 <a id="probe_eddy_current_calibrate"></a>
 #### PROBE_EDDY_CURRENT_CALIBRATE
 
-`PROBE_EDDY_CURRENT_CALIBRATE CHIP=<config_name> [MANUAL_METHOD=manual]`: Isso inicia uma ferramenta que calibra as frequências de ressonância da sonda para as alturas Z correspondentes. A ferramenta levará alguns minutos para concluir. Após a conclusão, use o comando SAVE_CONFIG para armazenar os resultados no arquivo printer.cfg.
+`PROBE_EDDY_CURRENT_CALIBRATE CHIP=<config_name> [MANUAL_METHOD=manual]`: Isso inicia uma ferramenta que calibra as frequências de ressonância da sonda para as alturas Z correspondentes. A ferramenta levará alguns minutos para concluir. Após a conclusão, use o comando SAVE_CONFIG para armazenar os resultados no arquivo printer.cfg. Se `MANUAL_METHOD=tap` for especificado, uma sondagem "tap" é usada para determinar a posição do bico em vez de um "teste do papel" manual.
 
 <a id="probe_eddy_current_tap_calibrate"></a>
 #### PROBE_EDDY_CURRENT_TAP_CALIBRATE
@@ -1053,7 +1053,7 @@ Os seguintes comandos estão disponíveis quando uma [seção de configuração 
 <a id="temperature_probe_calibrate"></a>
 #### TEMPERATURE_PROBE_CALIBRATE
 
-`TEMPERATURE_PROBE_CALIBRATE [PROBE=<probe name>] [TARGET=<value>] [STEP=<value>] [MANUAL_METHOD=<method>]`: Inicia a calibração de deriva da sonda para sondas baseadas em corrente de Foucault (eddy current). O `TARGET` é uma temperatura alvo para a última amostra. Quando a temperatura registrada durante uma amostra exceder o `TARGET`, a calibração será concluída. O parâmetro `STEP` define o delta de temperatura (em C) entre amostras. Após uma amostra ter sido coletada, este delta é usado para agendar uma chamada para `TEMPERATURE_PROBE_NEXT`. O `STEP` padrão é 2. O `METHOD` aceita apenas `tap` como opção; se especificado, a sondagem será automatizada.
+`TEMPERATURE_PROBE_CALIBRATE [PROBE=<probe name>] [TARGET=<value>] [STEP=<value>] [MANUAL_METHOD=<method>]`: Inicia a calibração de deriva da sonda para sondas baseadas em corrente de Foucault (eddy current). O `TARGET` é uma temperatura alvo para a última amostra. Quando a temperatura registrada durante uma amostra exceder o `TARGET`, a calibração será concluída. O parâmetro `STEP` define o delta de temperatura (em C) entre amostras. Após uma amostra ter sido coletada, este delta é usado para agendar uma chamada para `TEMPERATURE_PROBE_NEXT`. O `STEP` padrão é 2. O `MANUAL_METHOD` aceita apenas `tap` como opção; se especificado, a sondagem será automatizada.
 
 <a id="temperature_probe_next"></a>
 #### TEMPERATURE_PROBE_NEXT
