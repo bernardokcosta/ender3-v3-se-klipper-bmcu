@@ -8,7 +8,8 @@
 
 Fork não oficial do Klipper para a **Creality Ender 3 V3 SE**, combinando
 suporte à tela original e transporte opcional de filamento BMCU de quatro
-canais. Uma extrusora física atende aos quatro canais. O BMCU-Klipper
+canais. Funciona no **modo somente Klipper**, com a extrusora original, ou com
+BMCU, em que uma extrusora física atende aos quatro canais. O BMCU-Klipper
 continua sendo uma dependência separada.
 
 <a id="version-200"></a>
@@ -16,14 +17,19 @@ continua sendo uma dependência separada.
 ## Recursos
 
 - Tela original TJC3224/DWIN de 3,2 polegadas, em inglês e português brasileiro.
+- [Modo somente Klipper](docs/pt-BR/Ender3_V3_SE_Klipper_Only.md): tela limpa sem
+  BMCU, carga/retirada com aquecimento, linha de purga original e escova frontal
+  opcional.
+- Mesa pré-aquecida a 60 °C antes das calibrações pela tela; aquecimento manual
+  sem `G28`.
 - Integração BMCU 1.1.2 / firmware 1.0.4 por endpoint genérico de extrusora única.
 - Cartão nativo de quatro rolos no Mainsail 2.19.0 e reposição confirmada no mesmo canal.
 - Chegada por switch, captura iniciada pela extrusora, purga, limpeza e retirada
-  assistida.
+  assistida, além da purga do canal carregado pela tela.
 - Perfil OrcaSlicer 2.4.2 para impressão multimaterial com uma extrusora.
 - Comandos, parâmetros e campos de status da integração somente em inglês.
 
-Veja as [notas da release](docs/pt-BR/releases/v2.0.1.md) para as alterações
+Veja as [notas da release](docs/pt-BR/releases/v2.5.0.md) para as alterações
 de cada versão.
 
 <a id="hardware-scope"></a>
@@ -51,21 +57,25 @@ instalação precisam ser medidos na impressora real.
 4. Para instalação nova, use
    [`config/printer-creality-ender3-v3-se-gd32f303-2023.cfg`](config/printer-creality-ender3-v3-se-gd32f303-2023.cfg)
    com os módulos de `config/ender3-v3-se/`. Não substitua um `printer.cfg`
-   calibrado pelo modelo.
+   calibrado pelo modelo. Ele começa no
+   [modo somente Klipper](docs/pt-BR/Ender3_V3_SE_Klipper_Only.md).
 5. Para BMCU, prepare separadamente
    [BMCU-Klipper 1.1.2](https://github.com/jarczakpawel/BMCU-Klipper/tree/v1.1.2)
    e firmware 1.0.4, depois siga o
    [guia de integração](docs/pt-BR/Ender3_V3_SE_Configuracao_Validada.md).
 
 Para instalações existentes, siga as
-[instruções de atualização da release](docs/pt-BR/releases/v2.0.1.md#upgrade-and-rollback).
+[instruções de atualização da release](docs/pt-BR/releases/v2.5.0.md#upgrade-and-rollback).
 
 <a id="operation"></a>
 ## Operação
 
-Controle filamento e temperatura pela tela original ou pelo Mainsail. Veja os
+Controle filamento e temperatura pela tela original ou pelo Mainsail. Sem
+BMCU, **Filamento** oferece apenas carga e retirada com aquecimento; veja o
+[modo somente Klipper](docs/pt-BR/Ender3_V3_SE_Klipper_Only.md#filament-on-the-screen).
+Com BMCU, veja os
 [controles diários de filamento](docs/pt-BR/Ender3_V3_SE_Configuracao_Validada.md#everyday-filament-controls)
-para carga de canais, retirada, pré-aquecimento e reset protegido, e a
+para carga de canais, retirada, purga, pré-aquecimento e reset protegido, e a
 [recuperação da impressão](docs/pt-BR/Ender3_V3_SE_Print_Recovery.md) para falhas
 na troca de filamento.
 
@@ -80,13 +90,15 @@ O [perfil de formação da ponta e teste de recarga em quatro cores](docs/pt-BR/
 vem desabilitado e exige coordenadas de corte medidas e ligação GPIO verificada.
 
 A [escova frontal de silicone opcional](docs/pt-BR/Ender3_V3_SE_Configuracao_Validada.md#optional-front-silicone-brush)
-pode limpar o bico quente após a purga inicial, antes da primeira camada.
-As trocas de cor do BMCU continuam usando a calha de purga.
+pode limpar o bico quente após a purga inicial ou a linha de purga, antes da
+primeira camada, com ou sem BMCU. As trocas de cor do BMCU continuam usando a
+calha de purga.
 
 <a id="orcaslicer"></a>
 ## OrcaSlicer
 
-Use os [trechos de início, fim e troca](profiles/orca/ender3-v3-se-bmcu/README.pt-BR.md).
+Sem BMCU, use os [trechos de início e fim do modo somente Klipper](profiles/orca/ender3-v3-se-klipper/README.pt-BR.md).
+Com BMCU, use os [trechos de início, fim e troca](profiles/orca/ender3-v3-se-bmcu/README.pt-BR.md).
 Troque `YOUR_BMCU_UID` pelo UID da sua BMCU antes de fatiar. O guia do perfil
 lista os ajustes necessários da impressora e o mapeamento dos canais.
 
@@ -123,6 +135,7 @@ do Klippy.
 ## Documentação
 
 - [Instalação, gravação e comissionamento](docs/pt-BR/Ender3_V3_SE.md)
+- [Modo somente Klipper, sem BMCU](docs/pt-BR/Ender3_V3_SE_Klipper_Only.md)
 - [Integração BMCU por switch e calibração](docs/pt-BR/Ender3_V3_SE_Configuracao_Validada.md)
 - [BMCU: configuração, ligação e calibração](docs/pt-BR/Ender3_V3_SE_BMCU.md)
 - [Cartão nativo Mainsail, instalação e rollback](docs/pt-BR/Ender3_V3_SE_Mainsail.md)

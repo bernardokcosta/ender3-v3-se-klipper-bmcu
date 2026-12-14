@@ -142,10 +142,10 @@ Termine ou cancele qualquer impressão, estacione fisicamente os canais e confir
 se o sensor de entrada está livre. Use uma fonte separada e limpa para que
 o atualizador preserve o checkout anterior inteiro do host/display; não execute
 `git pull` na árvore ativa antes. Conclua a manutenção separada de pacote/firmware.
-Depois que a v2.0.1 for publicada:
+Depois que a v2.5.0 for publicada:
 
 ```sh
-git clone --branch v2.0.1 --single-branch \
+git clone --branch v2.5.0 --single-branch \
   https://github.com/bernardokcosta/ender3-v3-se-klipper-bmcu.git \
   "$HOME/klipper-v2-source"
 sudo python3 "$HOME/klipper-v2-source/scripts/ender3-v3-se/install_multicolor.py" \

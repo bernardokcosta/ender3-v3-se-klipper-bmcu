@@ -8,8 +8,16 @@ from .bmcu_cortador_ender import CortadorEnder
 from .bmcu_english_api import public_diagnostics, require_english_parameters
 from . import bmcu_ender_panel
 
+try:
+    # Shared with Klipper-only installations; provided by the host checkout.
+    from . import e3v3se_front_brush as front_brush
+except ImportError:
+    front_brush = None
+
 
 class EnderIntegration:
+    front_brush_cleanup = ('TURN_OFF_HEATERS', 'BMCU_STOP')
+
     def __init__(self, config):
         if PACKAGE_VERSION != '1.1.2':
             raise config.error('This integration requires BMCU-Klipper 1.1.2.')
@@ -112,9 +120,14 @@ class EnderIntegration:
             'BMCU_ENDER_MOVE_TO_PURGE',
             self.protect(self.posicionar_para_aquecimento),
         )
-        self.gcode.register_command(
-            '_ENDER_FRONT_BRUSH', self.protect(self.clean_front_brush)
-        )
+        if front_brush is not None:
+            self.gcode.register_command(
+                '_ENDER_FRONT_BRUSH', self.protect(self.clean_front_brush)
+            )
+        else:
+            logging.warning(
+                'Front brush disabled: install the matching Klipper host.'
+            )
         self.gcode.register_command(
             'BMCU_ENDER_SET_FILAMENT', self.protect(self.set_panel_filament)
         )
@@ -827,7 +840,7 @@ class EnderIntegration:
 
         self.prepare_preheat(
             230.0, allow_paused=getattr(self, 'recovering_tool_change', False),
-            check=check_parking,
+            check=check_parking, require_homed=True,
         )
         self.check_manual_operation()
         self.gcode.run_script_from_command(
@@ -848,7 +861,7 @@ class EnderIntegration:
 
     def manual_filament(self, gcmd):
         action = gcmd.get('ACTION').upper()
-        if action not in ('LOAD', 'UNLOAD'):
+        if action not in ('LOAD', 'UNLOAD', 'PURGE'):
             raise gcmd.error('Invalid filament action.')
         channel = (
             gcmd.get_int('CHANNEL', minval=1, maxval=4) - 1
@@ -859,8 +872,10 @@ class EnderIntegration:
             raise gcmd.error('Filament operation in progress.')
         perfil_cortador = self.cortador.preparar()
         device, destination, current = self.manual_context()
-        if action == 'UNLOAD' and current is None:
-            gcmd.respond_info('No filament is loaded; nothing to unload.')
+        if action in ('UNLOAD', 'PURGE') and current is None:
+            gcmd.respond_info(
+                'No filament is loaded; nothing to %s.' % action.lower()
+            )
             return
         if action == 'LOAD':
             if (
@@ -904,6 +919,15 @@ class EnderIntegration:
             self.gcode.run_script_from_command(
                 'SET_FILAMENT_SENSOR SENSOR=bmcu_entry ENABLE=1'
             )
+            if action == 'PURGE':
+                self.purge_loaded(
+                    device, destination, current, perfil_cortador
+                )
+                gcmd.respond_info(
+                    'Channel %d: purged %.1f mm without unloading.'
+                    % (current + 1, self.purge_distance)
+                )
+                return
             if current is not None:
                 self.gcode.run_script_from_command(
                     'BMCU_UNLOAD DEVICE=%s CHANNEL=%d' % (device.name, current)
@@ -934,6 +958,27 @@ class EnderIntegration:
                         )
                 finally:
                     self.manual_operation = None
+
+    def purge_loaded(self, device, destination, channel, perfil):
+        """Purge and wipe the loaded channel at the chute; no route change."""
+        device.refresh()
+        session = device.status['session_id']
+        previous = int(device.status['motion'][channel])
+        if perfil:
+            # Without a cutter, manual_filament already parked the head.
+            self.cortador.recolher(perfil)
+            self.position_head()
+        self.check_manual_operation()
+        self.execute('M83\nM220 S100\nM221 S100')
+        try:
+            if previous != protocol.MOTION_ON_USE:
+                # wipe() requires the same assistance used while printing.
+                device.set_motion(channel, protocol.MOTION_ON_USE)
+            self.wipe(device, destination, channel, session)
+        finally:
+            if previous != protocol.MOTION_ON_USE:
+                # Leave an idle loaded channel idle after its assistance.
+                device.stop_all()
 
     def context(self, gcmd, load):
         device = self.bmcu.devices_by_name.get(self.device)
@@ -1349,7 +1394,9 @@ class EnderIntegration:
             return previous(gcmd)
         return execute
 
-    def prepare_preheat(self, target, allow_paused=False, check=None):
+    def prepare_preheat(
+        self, target, allow_paused=False, check=None, require_homed=False
+    ):
         if not math.isfinite(target):
             raise RuntimeError('Nozzle temperature must be a finite number.')
         if target <= self.preheat_park_threshold:
@@ -1369,6 +1416,16 @@ class EnderIntegration:
             raise RuntimeError(
                 'Nozzle temperature is outside the heater limits.'
             )
+        toolhead = self.printer.lookup_object('toolhead')
+        homed = toolhead.get_status(self.reactor.monotonic())['homed_axes']
+        if not all(axis in homed for axis in 'xyz'):
+            if require_homed:
+                raise RuntimeError(
+                    'Run G28 before preheating above the parking threshold.'
+                )
+            # Without axis references there is no known chute position.
+            # Heat in place instead of refusing a manual preheat.
+            return
         profile = self.cortador.preparar()
         if profile and not self.cortador.recolhido:
             raise RuntimeError('Retract and check the stop before positioning.')
@@ -1410,6 +1467,11 @@ class EnderIntegration:
             raise RuntimeError(
                 'Preheat positioning did not reach the purge position.'
             )
+
+    def prepare_preheat_strict(self, target, **kwargs):
+        """Screen extrusion: reach the chute before a hot nozzle extrudes."""
+        kwargs['require_homed'] = True
+        return self.prepare_preheat(target, **kwargs)
 
     def posicionar_para_aquecimento(self, gcmd):
         if self.bmcu.active_operations or self.manual_operation is not None:
@@ -1488,39 +1550,13 @@ class EnderIntegration:
         return alvo
 
     def front_brush_start(self, mode, stats, sd, paused):
-        if (
-            sd is None or sd.current_file is None or not sd.is_cmd_from_sd()
-            or not any(
-                getattr(self.printer.lookup_object(name, None),
-                        'in_script', False)
-                for name in ('gcode_macro ENDER_START_PRINT',
-                             'gcode_macro ENDER_START_MULTICOLOR')
-            )
-        ):
-            return False
-        position = sd.get_file_position()
-        initial_phase = (
-            stats['state'] == 'printing' and not paused
-            and not sd.must_pause_work
-            and stats['info']['current_layer'] in (None, 0)
-        )
-        if mode == 'ARM':
-            if (
-                initial_phase and self.front_brush_job is not sd.current_file
-                and not stats.get('has_extruded', True)
-            ):
-                # Both hooks must occur on the same SD line, before and after
-                # the initial purge, and can authorize only one wipe per job.
-                self.front_brush_job = sd.current_file
-                self.front_brush_start_position = position
-            return False
-        if (
-            self.front_brush_job is not sd.current_file
-            or self.front_brush_start_position != position
-        ):
-            return False
-        self.front_brush_start_position = None
-        return initial_phase
+        return front_brush.start_allowed(self, mode, stats, sd, paused)
+
+    def front_brush_print_context(self):
+        return self.bmcu.print_plan_open or self.bmcu.print_map_active
+
+    def front_brush_critical_section(self):
+        return self.bmcu.printer_critical_section('ender_front_brush')
 
     def front_brush_path(self, gcmd, head, settings, mode, eventtime):
         if self.bmcu.active_operations or self.manual_operation is not None:
@@ -1530,113 +1566,18 @@ class EnderIntegration:
             cutter and cutter.get('habilitado') and not self.cortador.recolhido
         ):
             raise gcmd.error('Retract the cutter before using the front brush.')
-        if mode != 'TEST' and not self.printer.lookup_object(
-            'extruder'
-        ).get_status(eventtime)['can_extrude']:
-            raise gcmd.error('Heat the nozzle to printing temperature first.')
-        status = head.get_status(eventtime)
-        if not all(axis in status['homed_axes'] for axis in 'xyz'):
-            raise gcmd.error('Home XYZ before using the front brush.')
-        lo, hi = status['axis_minimum'], status['axis_maximum']
-        for name, axis in (
-            ('start_x', 0), ('start_y', 1), ('end_x', 0), ('end_y', 1),
-            ('wipe_z', 2), ('travel_z', 2),
-        ):
-            value = settings.get(name)
-            if not (
-                type(value) in (int, float) and lo[axis] <= value <= hi[axis]
-            ):
-                raise gcmd.error('Measure %s within the machine limits.' % name)
-        start = settings['start_x'], settings['start_y']
-        end = settings['end_x'], settings['end_y']
-        wipe_z = settings['wipe_z']
-        travel_z = settings['travel_z']
-        wipes = settings.get('wipes')
-        if start == end or travel_z <= wipe_z:
-            raise gcmd.error(
-                'Set distinct brush endpoints and a Z above the brush.'
-            )
-        if type(wipes) is not int or not 1 <= wipes <= 20:
-            raise gcmd.error('Set the number of brush round trips to 1-20.')
-        origin = head.get_position()[:3]
-        travel_z = max(travel_z, origin[2])
-        if travel_z > hi[2]:
-            raise gcmd.error('Front brush travel exceeds the upper Z limit.')
-        return origin, start, end, wipe_z, travel_z, wipes
+        can_extrude = self.printer.lookup_object('extruder').get_status(
+            eventtime
+        )['can_extrude']
+        return front_brush.validate_path(
+            gcmd, head, settings, mode, can_extrude, eventtime
+        )
 
     def clean_front_brush(self, gcmd):
-        mode = gcmd.get('MODE', '').upper()
-        if mode not in ('ARM', 'START', 'MANUAL', 'TEST'):
-            raise gcmd.error('Invalid front brush mode.')
-        automatic = mode in ('ARM', 'START')
-        macro = self.printer.lookup_object(
-            'gcode_macro _NOZZLE_BRUSH_SETTINGS', None
-        )
-        if macro is None:
-            if automatic:
-                return
-            raise gcmd.error('Include bmcu-escova-bico.cfg first.')
-        eventtime = self.reactor.monotonic()
-        settings = macro.get_status(eventtime)
-        if automatic and settings.get('clean_on_start') != 1:
-            return
-        stats = self.printer.lookup_object('print_stats').get_status(eventtime)
-        sd = self.printer.lookup_object('virtual_sdcard', None)
-        pause = self.printer.lookup_object('pause_resume', None)
-        paused = stats['state'] == 'paused' or (
-            pause is not None and pause.is_paused
-        )
-        if automatic:
-            if not self.front_brush_start(mode, stats, sd, paused):
-                return
-        elif (
-            paused or stats['state'] == 'printing' or (sd and sd.is_active())
-            or self.bmcu.print_plan_open or self.bmcu.print_map_active
-        ):
-            raise gcmd.error('Finish the print before using the front brush.')
-        elif gcmd.get_int('CONFIRM', 0) != 1:
-            raise gcmd.error(
-                'Clear the bed and verify the path, then use CONFIRM=1.'
-            )
-
-        try:
-            with self.bmcu.printer_critical_section('ender_front_brush'):
-                head = self.printer.lookup_object('toolhead')
-                try:
-                    path = self.front_brush_path(
-                        gcmd, head, settings, mode, self.reactor.monotonic()
-                    )
-                except self.gcode.error as error:
-                    if not automatic:
-                        raise
-                    gcmd.respond_info('Front brush skipped: %s' % error)
-                    return
-                self.move_front_brush(head, path, mode)
-        except Exception:
-            if automatic:
-                # Leave the motion critical section before stopping the feeder.
-                for command in ('TURN_OFF_HEATERS', 'BMCU_STOP'):
-                    try:
-                        self.gcode.run_script_from_command(command)
-                    except Exception:
-                        logging.exception('Front brush cleanup: %s', command)
-            raise
+        return front_brush.run(self, gcmd)
 
     def move_front_brush(self, head, path, mode):
-        origin, start, end, wipe_z, travel_z, wipes = path
-        # Physical moves bypass G92, offsets, M220 and the bed mesh.
-        head.manual_move((None, None, travel_z), 5)
-        head.manual_move(start, 20)
-        if mode != 'TEST':
-            head.manual_move((None, None, wipe_z), 5)
-        for _ in range(wipes):
-            head.manual_move(end, 10)
-            head.manual_move(start, 10)
-        head.manual_move((None, None, travel_z), 5)
-        head.manual_move(origin[:2], 20)
-        if mode == 'START':
-            head.manual_move((None, None, origin[2]), 5)
-        head.wait_moves()
+        return front_brush.move(head, path, mode)
 
     def move_filament(self, mm, speed, chunk=10.0):
         extruder = self.printer.lookup_object('extruder')

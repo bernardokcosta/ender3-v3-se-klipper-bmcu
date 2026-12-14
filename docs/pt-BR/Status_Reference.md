@@ -330,6 +330,13 @@ As seguintes informações estão disponíveis no objeto [probe](Config_Referenc
 - `last_probe_position`: os resultados do último comando `PROBE`. Este valor é codificado como uma [coordenada](#accessing-coordinates). O hardware da sonda estima que, se alguém comandasse o cabeçote de impressão para a posição XY `last_probe_position.x`,`last_probe_position.y` e descesse, então a ponta do cabeçote tocaria primeiro a mesa a uma altura Z de `last_probe_position.z`. Essas coordenadas são relativas à estrutura (ou seja, usam o sistema de coordenadas especificado no arquivo de configuração). Observe que, se usado em uma macro, devido à ordem de expansão do modelo, o comando `PROBE` deve ser executado antes da macro que contém esta referência.
 - `last_z_result`: este valor está obsoleto; será removido em um futuro próximo.
 
+<a id="probe_accuracy"></a>
+## probe_accuracy
+
+As seguintes informações estão disponíveis no objeto `probe_accuracy` (este objeto está disponível se uma sonda estiver definida). Ele contém os resultados do último comando `PROBE_ACCURACY` bem-sucedido. Observe que, se usado em uma macro, devido à ordem de expansão do modelo, o comando `PROBE_ACCURACY` deve ser executado antes da macro que contém esta referência.
+
+- `samples`: uma lista com o resultado de cada amostra de sondagem (vazia se o comando ainda não tiver sido executado). Cada resultado é codificado como uma [coordenada](#accessing-coordinates) usando a mesma convenção de `probe.last_probe_position`.
+
 <a id="pwm_cycle_time"></a>
 ## pwm_cycle_time
 

@@ -35,10 +35,10 @@ If installation failed on PC9, retain the restored configuration. Power the syst
 
 ## Installation and calibration
 
-Cancel any print, manually recover a jam, and confirm all routes empty or parked first. Back up the configuration. For an existing installation, stage the published v2 source separately so the installer can preserve the entire previous host/display checkout. **Do not update the active checkout with `git pull` first.** Complete [package/firmware maintenance](releases/v2.0.1.md#upgrade-and-rollback) first. After v2.0.1 is published, and after confirming the proposed GPIO is free:
+Cancel any print, manually recover a jam, and confirm all routes empty or parked first. Back up the configuration. For an existing installation, stage the published v2 source separately so the installer can preserve the entire previous host/display checkout. **Do not update the active checkout with `git pull` first.** Complete [package/firmware maintenance](releases/v2.0.1.md#upgrade-and-rollback) first. After v2.5.0 is published, and after confirming the proposed GPIO is free:
 
 ```sh
-git clone --branch v2.0.1 --single-branch \
+git clone --branch v2.5.0 --single-branch \
   https://github.com/bernardokcosta/ender3-v3-se-klipper-bmcu.git \
   "$HOME/klipper-v2-source"
 sudo python3 "$HOME/klipper-v2-source/scripts/ender3-v3-se/install_multicolor.py" \

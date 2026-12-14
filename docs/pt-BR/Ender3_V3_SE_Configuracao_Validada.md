@@ -172,9 +172,15 @@ O [suporte frontal para o frame de 20 mm](https://www.printables.com/model/19024
 permite limpar o bico quente após a purga inicial, antes da primeira camada.
 Deixe a mesa vazia antes de iniciar. A escova frontal não é usada durante as
 trocas de filamento, na pausa ou no fim; o BMCU mantém a limpeza na rampa.
+O mesmo arquivo e os mesmos passos valem no [modo somente Klipper](Ender3_V3_SE_Klipper_Only.md):
+sem a integração BMCU, a seção `[e3v3se_front_brush]` do arquivo faz a limpeza e
+a macro de início monocor a executa depois da linha de purga.
 
 1. Instale juntos o host Klipper e a integração que disponibilizam
-   `_ENDER_FRONT_BRUSH` e a verificação de extrusão no início. Copie
+   `_ENDER_FRONT_BRUSH` e a verificação de extrusão no início. A partir da
+   v2.5.0 a sequência da escova fica no módulo do host `e3v3se_front_brush`,
+   compartilhado pelos dois modos; um host antigo deixa `_ENDER_FRONT_BRUSH`
+   sem registro. Copie
    `config/ender3-v3-se-validada/bmcu-escova-bico.cfg` para a pasta de configuração
    da impressora, adicione `[include bmcu-escova-bico.cfg]` acima do bloco
    `SAVE_CONFIG` no `printer.cfg` e mantenha `variable_clean_on_start: 0`.
@@ -217,10 +223,12 @@ host/display, execute o novo instalador de um checkout limpo e separado da
 release v2 publicada. Não atualize o checkout ativo `~/klipper` com `git pull`
 antes disso. Conclua primeiro a
 [manutenção separada de pacote/firmware](releases/v2.0.1.md#upgrade-and-rollback);
-os comandos exigem BMCU 1.1.2 / 1.0.4 já pronta. Depois que a v2.0.1 for publicada:
+os comandos exigem BMCU 1.1.2 / 1.0.4 já pronta. A partir da tag v2.0.1, siga a
+[atualização da MCU da v2.5.0](releases/v2.5.0.md#from-v201-mcu-update), porque as
+entradas da MCU mudaram. Depois que a v2.5.0 for publicada:
 
 ```sh
-git clone --branch v2.0.1 --single-branch \
+git clone --branch v2.5.0 --single-branch \
   https://github.com/bernardokcosta/ender3-v3-se-klipper-bmcu.git \
   "$HOME/klipper-v2-source"
 sudo python3 "$HOME/klipper-v2-source/scripts/ender3-v3-se/install_multicolor.py" \
@@ -300,14 +308,16 @@ atual e edição protegida de material/cor. No fim do filamento, insira a reposi
 no canal indicado e confirme por Retomar normal; não resete a BMCU nem o mapa.
 
 - **Filamento / BMCU:** carregar um dos quatro canais físicos, retirar o canal
-  ativo ou confirmar **Reset BMCU** após a remoção manual do filamento.
-  Uma rota incerta desabilita a carga, mas não oculta o reset protegido.
+  ativo, **Purgar canal ativo** ou confirmar **Reset BMCU** após a remoção
+  manual do filamento. Uma rota incerta desabilita a carga e a purga, mas não
+  oculta o reset protegido.
 - **Temperatura:** pré-aquecimento PLA/PETG/TPU, resfriamento, alvos do bico/mesa
   e ventoinha.
 - **Mover:** homing, ajustes dos eixos/extrusora, liberação dos motores e
   batente opcional do cortador, com a confirmação de folga existente.
 - **Calibrar:** Z offset do CR-Touch, mesh da mesa e ajuste dos parafusos
-  quando configurado.
+  quando configurado. Cada um aquece a mesa a `calibration_bed_temp` (padrão
+  60 °C) antes do homing.
 - **Configurações:** selecionar **English / Português** imediatamente e salvar
   explicitamente a configuração quando parada para persistir. Salvar exige
   confirmar um reinício do Klipper.
@@ -316,7 +326,8 @@ no canal indicado e confirme por Retomar normal; não resete a BMCU nem o mapa.
   BMCU global. A confirmação guiada preserva o mapa da impressão pendente
   e usa o canal da falha.
 
-Sem BMCU, o menu de filamento oferece os controles comuns de extrusora única.
+Sem BMCU, veja o [modo somente Klipper](Ender3_V3_SE_Klipper_Only.md): o menu
+de filamento oferece apenas carga e retirada com aquecimento, sem texto de BMCU.
 Pré-aquecimento/resfriamento e carga/retirada não ficam mais duplicados no menu
 Preparar. Com esta integração, a tela reutiliza o mesmo backend do Mainsail:
 
@@ -326,6 +337,7 @@ Preparar. Com esta integração, a tela reutiliza o mesmo backend do Mainsail:
 | `PREHEAT_PETG` | Bico/mesa padrão: 230/80 °C |
 | `PREHEAT_TPU` | Bico/mesa padrão: 230/50 °C |
 | `UNLOAD_ACTIVE_CHANNEL` | Retirar o canal BMCU ativo confirmado |
+| `PURGE_ACTIVE_CHANNEL` | Purgar e limpar o canal carregado na calha, sem descarregar |
 | `LOAD_CHANNEL_1` até `LOAD_CHANNEL_4` | Carregar o canal físico |
 | `RESET_BMCU CONFIRM=1` | Reconciliar o estado das rotas após remoção manual, fora de uma impressão |
 
@@ -345,12 +357,20 @@ aquece nem move. Filamento-alvo ausente, rota incerta ou divergência sensor/rot
 interrompem a ação antes do aquecimento. Impressões ativas/pausadas e contextos
 de impressão BMCU abertos precisam ser encerrados antes desses controles.
 
+**Purgar canal ativo** (ou `PURGE_ACTIVE_CHANNEL`) usa o mesmo homing,
+aquecimento a 230 °C e posicionamento na calha, então purga `purge_mm` do canal
+carregado com assistência do alimentador e faz a limpeza configurada. Não
+retira nem carrega, e mantém a rota carregada, o que serve para limpar o bico
+ou renovar a cor. Uma rota vazia não faz nada; cancelar pela tela para o
+alimentador e restaura o estado do G-code.
+
 Com esta integração carregada, os comandos do bico parado `M104`, `M109` e
 `SET_HEATER_TEMPERATURE HEATER=extruder` estacionam sobre a calha **antes** de
 aplicar alvo acima de `preheat_park_threshold` (padrão 150 °C). O aquecimento
 para filamento da tela usa a mesma preparação. Esses comandos avulsos não fazem
-homing automático: falta de referência, cortador inseguro ou falha de
-posicionamento bloqueia o novo alvo. Repetir o aquecimento na calha não acumula
+homing automático. Sem referência XYZ não há posição conhecida da calha, então o
+alvo é aplicado no lugar, sem estacionar e sem exigir `G28`. Com os eixos
+referenciados, cortador inseguro ou falha de posicionamento bloqueia o novo alvo. Repetir o aquecimento na calha não acumula
 elevações de Z. Alvos da mesa/outro hotend, resfriamento e alvos até o limite
 não estacionam. Alterações de temperatura durante impressão ou pausa não movem
 o cabeçote; as sequências de início e recuperação protegida continuam
@@ -384,11 +404,11 @@ não encontrou macro G-code removível com segurança nestes fluxos operacionais
 | --- | --- |
 | `PAUSE`, `RESUME`, `CANCEL_PRINT` | Ciclo da impressão, recuperação protegida e cancelamento seguro |
 | `LOAD_FILAMENT`, `UNLOAD_FILAMENT` | Controles comuns da extrusora e callbacks genéricos do modelo |
-| `PREHEAT_*`, `LOAD_CHANNEL_*`, `UNLOAD_ACTIVE_CHANNEL` | Botões do Mainsail compartilhando o backend da tela |
+| `PREHEAT_*`, `LOAD_CHANNEL_*`, `UNLOAD_ACTIVE_CHANNEL`, `PURGE_ACTIVE_CHANNEL` | Botões do Mainsail compartilhando o backend da tela |
 | `BMCU_PREPARE_ENDER`, `BMCU_RELEASE_ENDER` | Callbacks nativos de captura/retirada do endpoint; não são botões de carga manual |
 | `BMCU_SETUP_MULTICOLOR` | Comissionamento único e explícito do endpoint, não automação na partida |
 | `ENDER_START_MULTICOLOR`, `ENDER_END_MULTICOLOR` | Entradas de início/fim do Orca |
-| `ENDER_START_PRINT`, `ENDER_END_PRINT` | Início monocor e comportamento compartilhado de fim de impressão |
+| `ENDER_START_PRINT`, `ENDER_END_PRINT` | Início monocor e comportamento compartilhado de fim de impressão, com ou sem BMCU |
 | `CUTTER_SERVO`, `TEST_CUTTER`, `RESET_BMCU` | Calibração manual protegida, teste mecânico e recuperação |
 | Macros `_...` de ajustes/validação/corpo | Helpers ocultos de implementação/calibração, ainda chamados internamente |
 | `BMCU_SETUP_ENDER`, `BMCU_TOOLHEAD_PREPARE`, `BMCU_BEFORE_PULLBACK` | Somente modelo antigo não comissionado; não execute sua configuração sobre o endpoint validado |

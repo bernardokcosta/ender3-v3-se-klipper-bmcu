@@ -160,12 +160,21 @@ O menu parado é **Imprimir / Filamento / Temperatura / Mover / Calibrar /
 Configurações**, mais **Atalhos** somente quando há macros personalizadas.
 
 - **Imprimir:** navegador recursivo de SD virtual e início confirmado do arquivo.
-- **Filamento:** carga/retirada comum sem BMCU; com ela, **Filamento / BMCU**
-  com carga dos quatro canais físicos e retirada do canal ativo.
+- **Filamento:** no [modo somente Klipper](Ender3_V3_SE_Klipper_Only.md),
+  apenas **Carregar filamento** e **Retirar filamento**, com aquecimento; painel,
+  rodapé e menus não mostram nenhum texto de BMCU. Com BMCU, **Filamento / BMCU**
+  oferece a carga dos quatro canais físicos, a retirada do canal ativo,
+  **Purgar canal ativo** e o reset protegido. `filament_mode` em
+  `[e3v3se_display]` escolhe `auto` (padrão), `klipper` ou `bmcu`.
 - **Temperatura:** alvos do bico/mesa, ventoinha, aquecer PLA/PETG/TPU e esfriar.
 - **Mover:** homing, movimentos X/Y/Z/E limitados, motores e batente opcional.
 - **Calibrar:** CR-Touch, mesh e ajuste dos parafusos quando configurado.
-  A sondagem manual usa os comandos existentes `TESTZ`, `ACCEPT` e `ABORT`.
+  Cada um aquece antes a mesa a `calibration_bed_temp` (padrão 60 °C, ou um alvo
+  atual mais alto) e depois faz o homing. A tela fica ocupada durante o
+  aquecimento e um clique cancela antes do homing, restaurando o alvo anterior
+  da mesa. Use
+  `calibration_bed_temp: 0` para desativar. A sondagem manual usa os comandos
+  existentes `TESTZ`, `ACCEPT` e `ABORT`.
 - **Configurações:** idioma e salvamento separado e confirmado dos ajustes.
 
 **Configurações → Idioma → English / Português** aplica a escolha imediatamente

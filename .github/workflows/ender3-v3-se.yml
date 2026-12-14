@@ -77,7 +77,9 @@ jobs:
         cp out/klipper.dict ci_build/ender3-v3-se-dict/e3v3se-gd32f303.dict
         ci_build/venv/bin/python scripts/test_klippy.py \
           -d ci_build/ender3-v3-se-dict \
-          test/klippy/e3v3se_display.test
+          test/klippy/e3v3se_display.test \
+          test/klippy/e3v3se_klipper_only.test \
+          test/klippy/e3v3se_bmcu_template.test
 
     - name: Create versioned artifact
       run: |

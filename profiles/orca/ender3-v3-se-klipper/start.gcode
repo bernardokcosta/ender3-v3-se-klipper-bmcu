@@ -1,0 +1,1 @@
+ENDER_START_PRINT BED_TEMP=[bed_temperature_initial_layer_single] NOZZLE_TEMP=[nozzle_temperature_initial_layer]

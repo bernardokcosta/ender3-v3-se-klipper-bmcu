@@ -4295,8 +4295,8 @@ Suporte a uma tela conectada ao microcontrolador.
 [display]
 lcd_type:
 #   O tipo de chip de LCD em uso. Pode ser "hd44780", "hd44780_spi",
-#   "aip31068_spi", "st7920", "emulated_st7920", "uc1701", "ssd1306" ou
-#   "sh1106". Consulte as seções de display abaixo para informações sobre cada
+#   "hd44780_i2c", "aip31068_spi", "st7920", "emulated_st7920", "uc1701",
+#   "ssd1306" ou "sh1106". Consulte as seções de display abaixo para informações sobre cada
 #   tipo e parâmetros adicionais que eles fornecem. Este parâmetro deve ser
 #   fornecido.
 #display_group:
@@ -4427,6 +4427,35 @@ spi_software_miso_pin:
 #line_length:
 #   Define o número de caracteres por linha para um lcd do tipo hd44780. Os
 #   valores possíveis são 20 (padrão) e 16. O número de linhas é fixo em 4.
+...
+```
+
+<a id="hd44780_i2c-display"></a>
+#### Tela hd44780_i2c
+
+Informações sobre configuração de uma tela hd44780_i2c - uma tela 20x04 ou 16x04 controlada por um módulo expansor I2C PCF8574 ("backpack").
+
+```
+[display]
+lcd_type: hd44780_i2c
+#   Defina como "hd44780_i2c" para displays hd44780_i2c.
+#i2c_address:
+#i2c_mcu:
+#i2c_bus:
+#i2c_software_scl_pin:
+#i2c_software_sda_pin:
+#i2c_speed:
+#   Parâmetros opcionais disponíveis para displays conectados via barramento
+#   i2c. Consulte a seção "configurações I2C comuns" para a descrição dos
+#   parâmetros acima. O i2c_address padrão é 39 (0x27).
+#hd44780_protocol_init: True
+#   Executa a inicialização do protocolo de 8 bits/4 bits em um display
+#   hd44780. Isso é necessário em dispositivos hd44780 reais. No entanto,
+#   pode ser preciso desativar isso em alguns dispositivos "clone". O padrão
+#   é True.
+#line_length:
+#   Define o número de caracteres por linha para um lcd do tipo hd44780.
+#   Valores possíveis são 20 (padrão) e 16. O número de linhas é fixo em 4.
 ...
 ```
 

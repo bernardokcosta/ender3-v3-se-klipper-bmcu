@@ -127,12 +127,46 @@ class PreheatGuardTests(unittest.TestCase):
         self.assertEqual(count, len(b.head_moves))
         self.assertEqual(7.0, b.position[2])
 
-    def test_unhomed_or_invalid_target_rejects_before_motion_and_heating(self):
-        for condition in ('unhomed', 'hot', 'nan', 'inf'):
+    def test_unhomed_manual_preheat_heats_in_place_without_g28(self):
+        for name, params in (
+            ('M104', {'S': 230}), ('M109', {'S': 250}),
+            ('SET_HEATER_TEMPERATURE', {'HEATER': 'extruder', 'TARGET': 240}),
+        ):
+            with self.subTest(command=name):
+                b = HeatingBench()
+                b.homed_axes = ''
+                result, applied = b.guarded(name, **params)
+                self.assertEqual('native', result)
+                self.assertEqual([[100.0, 110.0, 5.0, 0.0]], applied)
+                self.assertFalse(b.head_moves)
+                self.assertNotIn('G28', b.commands)
+
+    def test_unhomed_preheat_ignores_cutter_state_because_nothing_moves(self):
+        b = BancadaCortador()
+        b.obj.cortador.incerto = True
+        b.obj.cortador.recolhido = False
+        b.referencias = ''
+        b.obj.prepare_preheat(230)
+        self.assertFalse([e for e in b.eventos if e[0] == 'mover'])
+        self.assertFalse(b.commands)
+
+    def test_strict_callers_still_require_references(self):
+        b = HeatingBench()
+        b.homed_axes = ''
+        with self.assertRaisesRegex(RuntimeError, 'Run G28'):
+            b.obj.prepare_preheat(230, require_homed=True)
+        # Screen extrusion uses the strict entry point.
+        with self.assertRaisesRegex(RuntimeError, 'Run G28'):
+            b.obj.prepare_preheat_strict(230, check=lambda: None)
+        self.assertFalse(b.head_moves)
+        b.homed_axes = 'xyz'
+        b.obj.prepare_preheat_strict(230)
+        self.assertEqual([-6.0, 123.0], b.position[:2])
+
+    def test_invalid_target_rejects_before_motion_and_heating(self):
+        for condition in ('hot', 'nan', 'inf'):
             with self.subTest(condition=condition):
                 b = HeatingBench()
-                if condition == 'unhomed':
-                    b.homed_axes = ''
                 target = {'hot': 300, 'nan': float('nan'),
                           'inf': float('inf')}.get(condition, 230)
                 applied = []

@@ -123,10 +123,10 @@ this is not recovery across a controller restart or power loss.
 Finish or cancel any print, physically park channels and verify the entry sensor
 is clear. Use a separate clean source so the updater can preserve the complete
 previous host/display checkout; do not `git pull` the active tree first.
-Complete the separate package/firmware maintenance first. After v2.0.1 is published:
+Complete the separate package/firmware maintenance first. After v2.5.0 is published:
 
 ```sh
-git clone --branch v2.0.1 --single-branch \
+git clone --branch v2.5.0 --single-branch \
   https://github.com/bernardokcosta/ender3-v3-se-klipper-bmcu.git \
   "$HOME/klipper-v2-source"
 sudo python3 "$HOME/klipper-v2-source/scripts/ender3-v3-se/install_multicolor.py" \

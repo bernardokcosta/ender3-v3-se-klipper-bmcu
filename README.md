@@ -7,20 +7,25 @@
 [![GPLv3](https://img.shields.io/badge/license-GPLv3-blue.svg)](COPYING)
 
 An unofficial Klipper fork for the **Creality Ender 3 V3 SE**, combining stock
-display support and optional four-channel BMCU filament transport. One physical
+display support and optional four-channel BMCU filament transport. It works in
+**Klipper-only mode** with the stock extruder, or with BMCU, where one physical
 extruder serves all four channels. BMCU-Klipper remains a separate dependency.
 
 <a id="version-200"></a>
 ## Features
 
 - Stock TJC3224/DWIN 3.2-inch display, with English and Brazilian Portuguese UI.
+- [Klipper-only mode](docs/Ender3_V3_SE_Klipper_Only.md): clean screen without
+  BMCU, heated load/unload, stock prime line and optional front brush.
+- Bed preheated to 60 °C before screen calibrations; manual heating without `G28`.
 - BMCU 1.1.2 / firmware 1.0.4 integration using a generic single-extruder endpoint.
 - Native Mainsail 2.19.0 four-spool card and confirmed same-channel runout refill.
-- Switch-based arrival, extruder-first capture, purge, wiping and assisted unload.
+- Switch-based arrival, extruder-first capture, purge, wiping and assisted unload,
+  plus an on-screen purge of the loaded channel.
 - OrcaSlicer 2.4.2 profile for single-extruder multimaterial printing.
 - English-only integration commands, parameters and status fields.
 
-See the [release notes](docs/releases/v2.0.1.md) for version changes.
+See the [release notes](docs/releases/v2.5.0.md) for version changes.
 
 ## Hardware scope
 
@@ -45,18 +50,22 @@ sequences must be measured on the actual printer.
 4. For a new setup, use
    [`config/printer-creality-ender3-v3-se-gd32f303-2023.cfg`](config/printer-creality-ender3-v3-se-gd32f303-2023.cfg)
    with the modular `config/ender3-v3-se/` directory. Do not overwrite a calibrated
-   `printer.cfg` with this template.
+   `printer.cfg` with this template. It starts in
+   [Klipper-only mode](docs/Ender3_V3_SE_Klipper_Only.md).
 5. For BMCU, prepare [BMCU-Klipper 1.1.2](https://github.com/jarczakpawel/BMCU-Klipper/tree/v1.1.2)
    and firmware 1.0.4 separately, then follow the [integration guide](docs/Ender3_V3_SE_Configuracao_Validada.md).
 
 For existing installations, follow the
-[release upgrade instructions](docs/releases/v2.0.1.md#upgrade-and-rollback).
+[release upgrade instructions](docs/releases/v2.5.0.md#upgrade-and-rollback).
 
 ## Operation
 
-Control filament and temperature from the stock display or Mainsail. See
+Control filament and temperature from the stock display or Mainsail. Without
+BMCU, **Filament** offers only heated load and unload; see
+[Klipper-only mode](docs/Ender3_V3_SE_Klipper_Only.md#filament-on-the-screen).
+With BMCU, see
 [everyday filament controls](docs/Ender3_V3_SE_Configuracao_Validada.md#everyday-filament-controls)
-for channel loading, unloading, preheat and guarded reset, and
+for channel loading, unloading, purge, preheat and guarded reset, and
 [print recovery](docs/Ender3_V3_SE_Print_Recovery.md) for a failed filament change.
 
 Select **Settings → Language → English / Português** on the screen to apply
@@ -70,12 +79,14 @@ are experimental and require physical calibration. The optional
 disabled and requires measured cutting coordinates and verified GPIO wiring.
 
 The [optional front silicone brush](docs/Ender3_V3_SE_Configuracao_Validada.md#optional-front-silicone-brush)
-can clean the hot nozzle after the initial purge, before the first layer.
-BMCU color changes continue to use the purge chute.
+can clean the hot nozzle after the initial purge or prime line, before the
+first layer, with or without BMCU. BMCU color changes continue to use the purge
+chute.
 
 ## OrcaSlicer
 
-Use the [reusable start, end and tool-change snippets](profiles/orca/ender3-v3-se-bmcu/README.md).
+Without BMCU, use the [Klipper-only start and end snippets](profiles/orca/ender3-v3-se-klipper/README.md).
+With BMCU, use the [reusable start, end and tool-change snippets](profiles/orca/ender3-v3-se-bmcu/README.md).
 Replace `YOUR_BMCU_UID` with the UID reported by your own BMCU before slicing.
 The profile guide lists the required printer settings and channel mapping.
 
@@ -109,6 +120,7 @@ configuration.
 ## Documentation
 
 - [Installation, flashing and commissioning](docs/Ender3_V3_SE.md)
+- [Klipper-only mode without BMCU](docs/Ender3_V3_SE_Klipper_Only.md)
 - [Switch-based BMCU integration and calibration](docs/Ender3_V3_SE_Configuracao_Validada.md)
 - [BMCU setup, wiring and calibration concepts](docs/Ender3_V3_SE_BMCU.md)
 - [Native Mainsail card, installation and rollback](docs/Ender3_V3_SE_Mainsail.md)

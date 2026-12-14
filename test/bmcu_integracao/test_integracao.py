@@ -58,6 +58,10 @@ import_module(
     'integration_test.bmcu_ender_panel',
     ROOT / 'integrations/bmcu/bmcu_ender_panel.py',
 )
+import_module(
+    'integration_test.e3v3se_front_brush',
+    ROOT / 'klippy/extras/e3v3se_front_brush.py',
+)
 module = import_module(
     'integration_test.bmcu_ender_integration',
     ROOT / 'integrations/bmcu/bmcu_ender_integration.py',
@@ -926,7 +930,7 @@ class IntegrationTests(unittest.TestCase):
             daemon.write_text((BASE / 'transport_original.txt').read_text())
             impressao = config / 'impressao.cfg'
             inicio_antigo = (
-                (ROOT / 'config/ender3-v3-se-validada/impressao.cfg')
+                (BASE / 'impressao_bmcu_v2.cfg')
                 .read_text()
                 .replace('  BMCU_ENDER_MOVE_TO_PURGE\n', '')
                 .replace(

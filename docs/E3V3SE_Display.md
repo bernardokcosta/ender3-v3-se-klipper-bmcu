@@ -152,12 +152,20 @@ The idle main menu is **Print / Filament / Temperature / Move / Calibration /
 Settings**, plus **Macros** only when custom display macros exist.
 
 - **Print:** recursive virtual-SD browser and confirmed file start.
-- **Filament:** ordinary single-extruder load/unload without BMCU; otherwise
-  **Filament / BMCU** with four physical channel loads and active-channel unload.
+- **Filament:** in [Klipper-only mode](Ender3_V3_SE_Klipper_Only.md), only
+  heated **Load filament** and **Unload filament**; the dashboard, footer and
+  menus show no BMCU text. With BMCU, **Filament / BMCU** offers four physical
+  channel loads, active-channel unload, **Purge active channel** and the
+  guarded reset. `filament_mode` in `[e3v3se_display]` selects `auto`
+  (default), `klipper` or `bmcu`.
 - **Temperature:** nozzle/bed targets, fan, PLA/PETG/TPU preheat and cooldown.
 - **Move:** home, bounded X/Y/Z/E movement, motors and optional cutter stop.
-- **Calibration:** CR-Touch, bed mesh and screw tilt when configured. Manual
-  probing uses the existing `TESTZ`, `ACCEPT` and `ABORT` commands.
+- **Calibration:** CR-Touch, bed mesh and screw tilt when configured. Each one
+  first heats the bed to `calibration_bed_temp` (default 60 °C, or a higher
+  current target), then homes. The screen stays busy while heating and a click
+  cancels before homing, restoring the previous bed target. Set `calibration_bed_temp: 0` to
+  disable it. Manual probing uses the existing `TESTZ`, `ACCEPT` and `ABORT`
+  commands.
 - **Settings:** language and a separate confirmed configuration save.
 
 **Settings → Language → English / Português** applies the selection immediately
