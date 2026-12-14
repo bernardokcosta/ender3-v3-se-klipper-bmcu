@@ -625,10 +625,24 @@ class DisplayUI:
     def show_operation(self):
         self.mode = "operation"
         self.lcd.clear(self.BACKGROUND)
-        self._header("FILAMENT", self.WARNING)
-        self._text(8, 65, self.owner.operation_message, self.FOREGROUND,
-                      self.BACKGROUND, self.lcd.FONT_8X16, True, 28)
-        self._text(8, 115, "Click to cancel", self.WARNING,
+        calibration = getattr(self.owner, "calibration", None)
+        title = "CALIBRATION" if calibration is not None else "FILAMENT"
+        hint = ("Wait for calibration"
+                if calibration is not None and calibration.get("running")
+                else "Click to cancel")
+        self._header(title, self.WARNING)
+        message = translate(self.owner.operation_message, self.language)
+        if len(safe_text_bytes(message, 255)) > 28:
+            # Keep long status texts readable on two lines.
+            lines = textwrap.wrap(message, 27)
+            self._text(8, 52, lines[0], self.FOREGROUND, self.BACKGROUND,
+                       self.lcd.FONT_8X16, True, 28)
+            self._text(8, 77, " ".join(lines[1:]), self.FOREGROUND,
+                       self.BACKGROUND, self.lcd.FONT_8X16, True, 28)
+        else:
+            self._text(8, 65, message, self.FOREGROUND,
+                       self.BACKGROUND, self.lcd.FONT_8X16, True, 28)
+        self._text(8, 115, hint, self.WARNING,
                       self.BACKGROUND, self.lcd.FONT_8X16, True, 28)
         self._text(8, 152, "Wait for motion to stop", self.MUTED,
                       self.BACKGROUND, self.lcd.FONT_8X16, True, 28)

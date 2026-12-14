@@ -223,7 +223,9 @@ host/display, execute o novo instalador de um checkout limpo e separado da
 release v2 publicada. Não atualize o checkout ativo `~/klipper` com `git pull`
 antes disso. Conclua primeiro a
 [manutenção separada de pacote/firmware](releases/v2.0.1.md#upgrade-and-rollback);
-os comandos exigem BMCU 1.1.2 / 1.0.4 já pronta. Depois que a v2.5.0 for publicada:
+os comandos exigem BMCU 1.1.2 / 1.0.4 já pronta. A partir da tag v2.0.1, siga a
+[atualização da MCU da v2.5.0](releases/v2.5.0.md#from-v201-mcu-update), porque as
+entradas da MCU mudaram. Depois que a v2.5.0 for publicada:
 
 ```sh
 git clone --branch v2.5.0 --single-branch \

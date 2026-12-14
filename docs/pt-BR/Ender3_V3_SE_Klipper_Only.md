@@ -106,7 +106,8 @@ carga e a primeira retirada; ajuste `variable_capture_mm`, `variable_melt_mm`,
 O `ENDER_START_PRINT` aquece a mesa, mantém o bico em no máximo 150 °C enquanto
 a mesa esquenta, faz o homing, carrega a malha `default`, vai para X5 Y20 e
 espera ali a temperatura de impressão. Depois traça duas linhas de purga de
-15 mm ao longo de Y em X5 e X5.6, sobe para Z1 e, se habilitado, chama
+cerca de 170 mm ao longo de Y, de Y20 a Y190 em X5 e de volta em X5.6,
+extrudando 15 mm de filamento em cada uma. Sobe para Z1 e, se habilitado, chama
 `_ENDER_FRONT_BRUSH MODE=START` antes da primeira camada. O `ENDER_END_PRINT`
 desliga os aquecedores e apresenta a peça; só chama `BMCU_STOP` quando esse
 comando existe.
@@ -128,7 +129,7 @@ Não acrescente outra linha de purga depois do `ENDER_START_PRINT`.
 
 **Calibrar → Offset Z CR-Touch**, **Malha da mesa** e **Ajustar parafusos** aquecem
 antes a mesa a 60 °C, ou mantêm um alvo mais alto já definido, e então fazem o
-homing e começam. Altere `calibration_bed_temp` em `[e3v3se_display]`, ou use
+homing e começam. A tela mostra o aquecimento; um clique cancela antes do homing. Altere `calibration_bed_temp` em `[e3v3se_display]`, ou use
 `0` para desativar esse pré-aquecimento.
 
 Alvos manuais do bico, inclusive acima de 150 °C, são aplicados sem `G28` nos

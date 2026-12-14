@@ -1,0 +1,6 @@
+# Load the Ender 3 V3 SE template with its optional BMCU macro template.
+DICTIONARY e3v3se-gd32f303.dict
+CONFIG e3v3se_bmcu_template.cfg
+
+STATUS
+ENDER3V3SE_DISPLAY_STATUS

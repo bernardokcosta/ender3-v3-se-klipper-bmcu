@@ -185,7 +185,9 @@ Reutiliza a mesma sequência validada e recusa sintaxe térmica não reconhecida
 antes da ativação. Includes compartilhados externos continuam exigindo revisão
 manual; arquivos aninhados inativos não são migrados.
 
-Depois que a v2.5.0 for publicada:
+Depois que a v2.5.0 for publicada, a partir de uma release com as mesmas entradas
+da MCU (a partir da v2.0.1, siga antes a
+[atualização da MCU da v2.5.0](releases/v2.5.0.md#from-v201-mcu-update)):
 
 ```sh
 git clone --branch v2.5.0 --single-branch \

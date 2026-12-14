@@ -97,8 +97,9 @@ and `variable_unload_mm` in `_ENDER_FILAMENT_SETTINGS`
 
 `ENDER_START_PRINT` heats the bed, keeps the nozzle at up to 150 °C while the
 bed heats, homes, loads the `default` mesh, moves to X5 Y20 and waits there
-for the print temperature. It then draws two 15 mm prime lines along Y at
-X5 and X5.6, lifts to Z1 and, if enabled, calls `_ENDER_FRONT_BRUSH MODE=START`
+for the print temperature. It then draws two prime lines of about 170 mm along
+Y, from Y20 to Y190 at X5 and back at X5.6, extruding 15 mm of filament each.
+It lifts to Z1 and, if enabled, calls `_ENDER_FRONT_BRUSH MODE=START`
 before the first layer. `ENDER_END_PRINT` turns the heaters off and presents
 the print; it calls `BMCU_STOP` only when that command exists.
 
@@ -117,7 +118,7 @@ Do not add another prime line after `ENDER_START_PRINT`.
 
 **Calibration → CR-Touch Z offset**, **Bed mesh** and **Screws tilt** first
 heat the bed to 60 °C, or keep a higher target already set, then home and
-start. Change `calibration_bed_temp` in `[e3v3se_display]`, or set it to `0`
+start. The screen shows the heating; a click cancels it before homing. Change `calibration_bed_temp` in `[e3v3se_display]`, or set it to `0`
 to disable this preheat.
 
 Manual nozzle targets, including those above 150 °C, are applied without

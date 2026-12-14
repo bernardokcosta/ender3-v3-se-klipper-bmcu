@@ -206,7 +206,9 @@ clear. For a complete host/display rollback boundary, run the new installer
 from a separate clean checkout of the published v2 release. Do not update the
 active `~/klipper` checkout with `git pull` beforehand. First complete the
 [separate package/firmware maintenance](releases/v2.0.1.md#upgrade-and-rollback);
-these commands require BMCU 1.1.2 / 1.0.4 already ready. After v2.5.0 is published:
+these commands require BMCU 1.1.2 / 1.0.4 already ready. From the v2.0.1 tag,
+follow the [v2.5.0 MCU update](releases/v2.5.0.md#from-v201-mcu-update) instead,
+because MCU inputs changed. After v2.5.0 is published:
 
 ```sh
 git clone --branch v2.5.0 --single-branch \

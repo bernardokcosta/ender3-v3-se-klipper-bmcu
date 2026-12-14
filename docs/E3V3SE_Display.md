@@ -162,7 +162,8 @@ Settings**, plus **Macros** only when custom display macros exist.
 - **Move:** home, bounded X/Y/Z/E movement, motors and optional cutter stop.
 - **Calibration:** CR-Touch, bed mesh and screw tilt when configured. Each one
   first heats the bed to `calibration_bed_temp` (default 60 °C, or a higher
-  current target) with `M190`, then homes. Set `calibration_bed_temp: 0` to
+  current target), then homes. The screen stays busy while heating and a click
+  cancels before homing, restoring the previous bed target. Set `calibration_bed_temp: 0` to
   disable it. Manual probing uses the existing `TESTZ`, `ACCEPT` and `ABORT`
   commands.
 - **Settings:** language and a separate confirmed configuration save.

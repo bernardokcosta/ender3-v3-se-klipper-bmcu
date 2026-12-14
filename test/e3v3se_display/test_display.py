@@ -1409,38 +1409,102 @@ class DisplayLanguageTest(unittest.TestCase):
                          translate("Channel 3: purged 43.8 mm without "
                                    "unloading.", "pt_BR"))
 
-    def test_bed_calibrations_preheat_the_bed_before_homing(self):
+    def make_calibration(self):
         h, ui, transport = self.make_ui("en")
-        bed = {"target": 0.}
+        bed = {"target": 0., "temperature": 25.}
         h.display.heater_bed = types.SimpleNamespace(
             get_status=lambda time: dict(bed))
         h.display.calibration_bed_temp = 60.
+        h.display.calibration = None
+        h.display.calibration_timer = object()
+        h.display.manual_probe = types.SimpleNamespace(
+            get_status=lambda time: {"is_active": False})
         scripts = []
-        h.display._execute = lambda text: (scripts.append(text) or True, "")
-        for method, command in ((h.display.probe_calibrate, "PROBE_CALIBRATE"),
-                                (h.display.bed_mesh_calibrate,
-                                 "BED_MESH_CALIBRATE"),
-                                (h.display.screws_tilt,
-                                 "SCREWS_TILT_CALCULATE")):
+
+        def execute(text):
+            scripts.append(text)
+            if "HEATER=heater_bed" in text:
+                bed["target"] = float(text.split("TARGET=")[1])
+            return True, ""
+        h.display._execute = execute
+        return h, ui, transport, bed, scripts
+
+    def test_bed_calibrations_preheat_the_bed_before_homing(self):
+        for method, command in (("probe_calibrate", "PROBE_CALIBRATE"),
+                                ("bed_mesh_calibrate", "BED_MESH_CALIBRATE"),
+                                ("screws_tilt", "SCREWS_TILT_CALCULATE")):
             with self.subTest(command=command):
-                self.assertTrue(method()[0])
-                self.assertEqual("M190 S60\nG28\n" + command, scripts[-1])
-        self.assertIn("BED PREHEAT", self.text_frames(transport))
-        bed["target"] = 80.
-        h.display.bed_mesh_calibrate()
-        self.assertEqual("M190 S80\nG28\nBED_MESH_CALIBRATE", scripts[-1])
-        h.display.calibration_bed_temp = 0.
-        h.display.probe_calibrate()
-        self.assertEqual("G28\nPROBE_CALIBRATE", scripts[-1])
-        h.display.calibration_bed_temp = 60.
-        count = len(scripts)
-        for state in ("printing", "paused"):
-            h.state = state
-            self.assertFalse(h.display.bed_mesh_calibrate()[0])
-        h.state = "standby"
-        h.display.bmcu_session = {"cancelled": False}
+                h, ui, transport, bed, scripts = self.make_calibration()
+                self.assertTrue(getattr(h.display, method)()[0])
+                self.assertEqual(
+                    ["SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=60"],
+                    scripts)
+                self.assertTrue(h.display.is_operation_busy())
+                self.assertIn("CALIBRATION", self.text_frames(transport))
+                self.assertEqual(1.5, h.display._calibration_event(1.))
+                self.assertEqual(1, len(scripts))
+                bed["temperature"] = 59.5
+                h.display._calibration_event(2.)
+                self.assertEqual("G28\n" + command, scripts[-1])
+                self.assertFalse(h.display.is_operation_busy())
+                self.assertEqual(60., bed["target"])
+
+    def test_calibration_preheat_blocks_duplicates_and_other_actions(self):
+        h, ui, transport, bed, scripts = self.make_calibration()
+        self.assertTrue(h.display.bed_mesh_calibrate()[0])
+        self.assertFalse(h.display.bed_mesh_calibrate()[0])
         self.assertFalse(h.display.probe_calibrate()[0])
-        self.assertEqual(count, len(scripts))
+        self.assertFalse(h.display.move_axis("E", 5)[0])
+        self.assertFalse(h.display.load_filament()[0])
+        self.assertFalse(h.display.start_print("part.gcode")[0])
+        self.assertFalse(h.display.save_config()[0])
+        self.assertEqual(1, len(scripts))
+        ui.handle_key("click")
+        self.assertFalse(h.display.is_operation_busy())
+        self.assertEqual(0., bed["target"])
+        self.assertFalse([s for s in scripts if s.startswith("G28")])
+        self.assertEqual("CALIBRATION FAILED", ui.title)
+
+    def test_calibration_preheat_keeps_hotter_or_external_targets(self):
+        h, ui, transport, bed, scripts = self.make_calibration()
+        bed["target"] = 80.
+        h.display.probe_calibrate()
+        self.assertEqual(
+            "SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=80", scripts[-1])
+        bed["target"] = 70.
+        h.display._calibration_event(1.)
+        self.assertEqual(70., bed["target"])
+        self.assertFalse(h.display.is_operation_busy())
+        self.assertIn("Bed target changed", h.display.operation_message)
+        self.assertFalse([s for s in scripts if s.startswith("G28")])
+
+    def test_calibration_preheat_aborts_on_timeout_print_or_disable(self):
+        h, ui, transport, bed, scripts = self.make_calibration()
+        h.display.screws_tilt()
+        h.display._calibration_event(10000.)
+        self.assertEqual("Heating timed out", h.display.operation_message)
+        self.assertEqual(0., bed["target"])
+        h.display.screws_tilt()
+        h.state = "printing"
+        h.display._calibration_event(1.)
+        self.assertFalse(h.display.is_operation_busy())
+        self.assertFalse(h.display.bed_mesh_calibrate()[0])
+        h.state = "standby"
+        h.display.calibration_bed_temp = 0.
+        self.assertTrue(h.display.probe_calibrate()[0])
+        self.assertEqual("G28\nPROBE_CALIBRATE", scripts[-1])
+        self.assertFalse(h.display.is_operation_busy())
+
+    def test_bmcu_screen_extrusion_keeps_requiring_references(self):
+        h = FilamentHarness()
+        calls = []
+        h.printer.objects['bmcu_ender_integration'] = types.SimpleNamespace(
+            prepare_preheat=lambda target, **kwargs: calls.append('plain'),
+            prepare_preheat_strict=lambda target, **kwargs: calls.append(
+                'strict'),
+        )
+        self.assertTrue(h.display._begin_operation('EXTRUDE', delta=1)[0])
+        self.assertEqual(['strict'], calls)
 
     def test_offline_bmcu_menu_does_not_execute_channel_actions(self):
         h, ui, transport = self.make_ui("en")

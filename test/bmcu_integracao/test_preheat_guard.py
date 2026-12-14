@@ -155,7 +155,13 @@ class PreheatGuardTests(unittest.TestCase):
         b.homed_axes = ''
         with self.assertRaisesRegex(RuntimeError, 'Run G28'):
             b.obj.prepare_preheat(230, require_homed=True)
+        # Screen extrusion uses the strict entry point.
+        with self.assertRaisesRegex(RuntimeError, 'Run G28'):
+            b.obj.prepare_preheat_strict(230, check=lambda: None)
         self.assertFalse(b.head_moves)
+        b.homed_axes = 'xyz'
+        b.obj.prepare_preheat_strict(230)
+        self.assertEqual([-6.0, 123.0], b.position[:2])
 
     def test_invalid_target_rejects_before_motion_and_heating(self):
         for condition in ('hot', 'nan', 'inf'):

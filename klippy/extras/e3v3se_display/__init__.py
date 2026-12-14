@@ -72,6 +72,10 @@ class E3V3SEDisplay:
             "language", {"en": "en", "pt_BR": "pt_BR"}, "en")
         self.operation_timer = self.reactor.register_timer(
             self._operation_event)
+        # Bed preheat before a screen calibration; see _bed_calibration().
+        self.calibration = None
+        self.calibration_timer = self.reactor.register_timer(
+            self._calibration_event)
         self.heat_timeout = config.getfloat("heat_timeout", 300., above=0.)
 
         self.max_hotend_temp = config.getfloat(
@@ -194,7 +198,9 @@ class E3V3SEDisplay:
     def _handle_disconnect(self):
         self.operation = None
         self.bmcu_session = None
+        self.calibration = None
         self.reactor.update_timer(self.operation_timer, self.reactor.NEVER)
+        self.reactor.update_timer(self.calibration_timer, self.reactor.NEVER)
         self.ready = False
         self.reactor.update_timer(self.update_timer, self.reactor.NEVER)
 
@@ -203,6 +209,8 @@ class E3V3SEDisplay:
             self.operation["cancelled"] = True
         if self.bmcu_session is not None:
             self.bmcu_session["cancelled"] = True
+        if self.calibration is not None:
+            self.calibration["cancelled"] = True
         if self.ready:
             message = self.printer.get_state_message()[0]
             self.ui.show_message("KLIPPER SHUTDOWN", message,
@@ -381,7 +389,8 @@ class E3V3SEDisplay:
             "BMCU_CONFIRM_CLEAR_PATH CHANNEL=%d CONFIRM=1" % (channel + 1))
 
     def is_operation_busy(self):
-        return self.operation is not None or self.bmcu_session is not None
+        return (self.operation is not None or self.bmcu_session is not None
+                or getattr(self, "calibration", None) is not None)
 
     def bmcu_load(self, channel):
         if channel not in range(4):
@@ -659,19 +668,92 @@ class E3V3SEDisplay:
     def _bed_calibration(self, command):
         if self.is_operation_busy():
             return False, "Complete or cancel the filament operation"
-        state = self.print_stats.get_status(self.reactor.monotonic())["state"]
+        eventtime = self.reactor.monotonic()
+        state = self.print_stats.get_status(eventtime)["state"]
         if state in ("printing", "paused", "pause"):
             return False, "Finish or cancel the print before calibrating."
         target = self.calibration_preheat_target()
-        script = "G28\n" + command
-        if target is not None:
-            # Probe the bed at its working temperature, as in a print.
-            self.ui.show_message(
-                "BED PREHEAT", "Heating bed to %d C before calibration"
-                % int(round(target)), self.ui.show_calibration_menu,
-                self.ui.WARNING)
-            script = "M190 S%.0f\n%s" % (target, script)
-        return self._execute(script)
+        if target is None:
+            return self._execute("G28\n" + command)
+        old_target = self.heater_bed.get_status(eventtime).get("target", 0.)
+        # Claim the screen before heating: the wait is cancellable and no
+        # second calibration or filament action can queue behind it.
+        calibration = self.calibration = {
+            "command": command, "target": target, "old_target": old_target,
+            "cancelled": False, "running": False,
+            "deadline": eventtime + max(self.heat_timeout, 600.)}
+        result = self._execute("SET_HEATER_TEMPERATURE HEATER=heater_bed "
+                               "TARGET=%.0f" % target)
+        if not result[0]:
+            self.calibration = None
+            return result
+        calibration["target"] = self.heater_bed.get_status(
+            self.reactor.monotonic()).get("target", target)
+        self.operation_message = (
+            "Heating bed to %d C before calibration" % int(round(target)))
+        self._show_operation()
+        self.reactor.update_timer(self.calibration_timer, self.reactor.NOW)
+        return True, ""
+
+    def _finish_calibration(self, ok, message, calibration):
+        if self.calibration is not calibration:
+            return
+        self.reactor.update_timer(self.calibration_timer, self.reactor.NEVER)
+        status = self.heater_bed.get_status(self.reactor.monotonic())
+        if (not ok and not calibration["running"]
+                and not self.printer.is_shutdown()
+                and status.get("target") == calibration["target"]):
+            # Undo only our own preheat; keep a target set by another client.
+            self._execute("SET_HEATER_TEMPERATURE HEATER=heater_bed "
+                          "TARGET=%.0f" % calibration["old_target"])
+        self.calibration = None
+        self.operation_message = "Finished" if ok else message
+        manual_probe = getattr(self, "manual_probe", None)
+        if ok and manual_probe is not None and manual_probe.get_status(
+                self.reactor.monotonic()).get("is_active", False):
+            # The Z calibration screen takes over on the next update.
+            return
+        self.ui.show_message(
+            "CALIBRATION" if ok else "CALIBRATION FAILED",
+            "Calibration finished" if ok else message,
+            self.ui.show_calibration_menu,
+            self.ui.SUCCESS if ok else self.ui.ERROR)
+
+    def _calibration_event(self, eventtime):
+        calibration = self.calibration
+        if calibration is None or calibration["running"]:
+            return self.reactor.NEVER
+        try:
+            if calibration["cancelled"] or self.printer.is_shutdown():
+                self._finish_calibration(False, "Operation cancelled",
+                                         calibration)
+                return self.reactor.NEVER
+            state = self.print_stats.get_status(eventtime)["state"]
+            if state in ("printing", "paused", "pause"):
+                self._finish_calibration(
+                    False, "Print started; operation aborted", calibration)
+                return self.reactor.NEVER
+            bed = self.heater_bed.get_status(eventtime)
+            if bed.get("target") != calibration["target"]:
+                self._finish_calibration(
+                    False, "Bed target changed; calibration aborted",
+                    calibration)
+                return self.reactor.NEVER
+            if eventtime >= calibration["deadline"]:
+                self._finish_calibration(False, "Heating timed out",
+                                         calibration)
+                return self.reactor.NEVER
+            if bed.get("temperature", 0.) < calibration["target"] - 1.:
+                return eventtime + 0.5
+            calibration["running"] = True
+            self.operation_message = "Homing, then calibration"
+            self._show_operation()
+            result = self._execute("G28\n" + calibration["command"])
+            self._finish_calibration(result[0], result[1], calibration)
+        except Exception as exc:
+            logging.exception("E3V3SE calibration preheat failed")
+            self._finish_calibration(False, str(exc), calibration)
+        return self.reactor.NEVER
 
     def probe_calibrate(self):
         return self._bed_calibration("PROBE_CALIBRATE")
@@ -724,6 +806,8 @@ class E3V3SEDisplay:
         self._install_resume_guard(self.reactor.monotonic())
         if self.operation is not None:
             return False, "Filament operation in progress"
+        if getattr(self, "calibration", None) is not None:
+            return False, "Calibration in progress"
         if self.bmcu_session is not None:
             if not wait:
                 return False, "BMCU operation in progress"
@@ -776,7 +860,11 @@ class E3V3SEDisplay:
             check_preparation()
             integration = self.printer.lookup_object(
                 "bmcu_ender_integration", None)
-            prepare_preheat = getattr(integration, "prepare_preheat", None)
+            # Extrusion from the screen or LOAD/UNLOAD_FILAMENT keeps requiring
+            # references with BMCU; plain heating commands do not.
+            prepare_preheat = (
+                getattr(integration, "prepare_preheat_strict", None)
+                or getattr(integration, "prepare_preheat", None))
             if prepare_preheat is not None:
                 prepare_preheat(target, check=check_preparation)
             check_preparation()
@@ -955,6 +1043,11 @@ class E3V3SEDisplay:
                              self.ui.SUCCESS if ok else self.ui.ERROR)
 
     def cancel_operation(self):
+        calibration = getattr(self, "calibration", None)
+        if calibration is not None and not calibration["running"]:
+            # Homing and probing cannot be interrupted from the screen.
+            calibration["cancelled"] = True
+            self._finish_calibration(False, "Operation cancelled", calibration)
         if self.bmcu_session is not None:
             self.bmcu_session["cancelled"] = True
             self.operation_message = "Cancelling BMCU"
@@ -998,8 +1091,9 @@ class E3V3SEDisplay:
         return self.virtual_sdcard.get_file_list(True)
 
     def start_print(self, filename):
-        if getattr(self, "operation", None) is not None or getattr(
-                self, "bmcu_session", None) is not None:
+        if (getattr(self, "operation", None) is not None
+                or getattr(self, "bmcu_session", None) is not None
+                or getattr(self, "calibration", None) is not None):
             return False, "Complete or cancel the filament operation"
         try:
             filename = validate_filename(filename)

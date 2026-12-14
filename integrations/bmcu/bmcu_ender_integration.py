@@ -1468,6 +1468,11 @@ class EnderIntegration:
                 'Preheat positioning did not reach the purge position.'
             )
 
+    def prepare_preheat_strict(self, target, **kwargs):
+        """Screen extrusion: reach the chute before a hot nozzle extrudes."""
+        kwargs['require_homed'] = True
+        return self.prepare_preheat(target, **kwargs)
+
     def posicionar_para_aquecimento(self, gcmd):
         if self.bmcu.active_operations or self.manual_operation is not None:
             raise gcmd.error('Wait for the BMCU operation to finish.')

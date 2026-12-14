@@ -683,7 +683,13 @@ PORTUGUESE = {
     'Purging channel %d': 'Purgando canal %d',
     'Install the matching BMCU integration to purge':
         'Instale a integração BMCU correspondente para purgar',
-    'BED PREHEAT': 'PRÉ-AQUECER MESA',
+    'CALIBRATION FAILED': 'FALHA NA CALIBRAÇÃO',
+    'Calibration finished': 'Calibração concluída',
+    'Calibration in progress': 'Calibração em andamento',
+    'Wait for calibration': 'Aguarde a calibração',
+    'Homing, then calibration': 'Referenciando e calibrando',
+    'Bed target changed; calibration aborted':
+        'O alvo da mesa mudou; calibração abortada',
     'Heating bed to %d C before calibration':
         'Aquecendo a mesa a %d C antes da calibração',
     'Finish or cancel the print before calibrating.':

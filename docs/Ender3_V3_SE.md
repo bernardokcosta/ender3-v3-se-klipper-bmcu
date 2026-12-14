@@ -173,7 +173,8 @@ nested files. It reuses the same validated sequence and refuses unrecognized
 heating syntax before activation. Shared external includes still require manual
 review; inactive nested files are not migrated.
 
-After v2.5.0 is published:
+After v2.5.0 is published, from a release with the same MCU inputs (from
+v2.0.1, first follow the [v2.5.0 MCU update](releases/v2.5.0.md#from-v201-mcu-update)):
 
 ```sh
 git clone --branch v2.5.0 --single-branch \

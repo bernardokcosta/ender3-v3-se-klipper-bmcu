@@ -170,7 +170,9 @@ Configurações**, mais **Atalhos** somente quando há macros personalizadas.
 - **Mover:** homing, movimentos X/Y/Z/E limitados, motores e batente opcional.
 - **Calibrar:** CR-Touch, mesh e ajuste dos parafusos quando configurado.
   Cada um aquece antes a mesa a `calibration_bed_temp` (padrão 60 °C, ou um alvo
-  atual mais alto) com `M190` e depois faz o homing. Use
+  atual mais alto) e depois faz o homing. A tela fica ocupada durante o
+  aquecimento e um clique cancela antes do homing, restaurando o alvo anterior
+  da mesa. Use
   `calibration_bed_temp: 0` para desativar. A sondagem manual usa os comandos
   existentes `TESTZ`, `ACCEPT` e `ABORT`.
 - **Configurações:** idioma e salvamento separado e confirmado dos ajustes.
