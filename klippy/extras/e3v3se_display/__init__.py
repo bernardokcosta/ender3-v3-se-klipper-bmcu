@@ -704,8 +704,10 @@ class E3V3SEDisplay:
                 and not self.printer.is_shutdown()
                 and status.get("target") == calibration["target"]):
             # Undo only our own preheat; keep a target set by another client.
-            self._execute("SET_HEATER_TEMPERATURE HEATER=heater_bed "
-                          "TARGET=%.0f" % calibration["old_target"])
+            # Set it directly: CANCEL_PRINT reaches here while it already
+            # holds the G-code mutex, so run_script would deadlock.
+            self.printer.lookup_object("heaters").set_temperature(
+                self.heater_bed.heater, calibration["old_target"])
         self.calibration = None
         self.operation_message = "Finished" if ok else message
         manual_probe = getattr(self, "manual_probe", None)

@@ -1412,8 +1412,13 @@ class DisplayLanguageTest(unittest.TestCase):
     def make_calibration(self):
         h, ui, transport = self.make_ui("en")
         bed = {"target": 0., "temperature": 25.}
+
+        class BedHeater:
+            # heaters.set_temperature() in the harness sets .target here.
+            def __setattr__(self, name, value):
+                bed[name] = value
         h.display.heater_bed = types.SimpleNamespace(
-            get_status=lambda time: dict(bed))
+            heater=BedHeater(), get_status=lambda time: dict(bed))
         h.display.calibration_bed_temp = 60.
         h.display.calibration = None
         h.display.calibration_timer = object()
@@ -1464,6 +1469,17 @@ class DisplayLanguageTest(unittest.TestCase):
         self.assertEqual(0., bed["target"])
         self.assertFalse([s for s in scripts if s.startswith("G28")])
         self.assertEqual("CALIBRATION FAILED", ui.title)
+
+    def test_cancel_print_during_preheat_does_not_reenter_gcode(self):
+        h, ui, transport, bed, scripts = self.make_calibration()
+        self.assertTrue(h.display.bed_mesh_calibrate()[0])
+        count = len(scripts)
+        # CANCEL_PRINT runs ENDER_FILAMENT_CANCEL while holding the G-code
+        # mutex; the restore must not issue another G-code script.
+        h.gcode.run_script("ENDER_FILAMENT_CANCEL")
+        self.assertEqual(count, len(scripts))
+        self.assertEqual(0., bed["target"])
+        self.assertFalse(h.display.is_operation_busy())
 
     def test_calibration_preheat_keeps_hotter_or_external_targets(self):
         h, ui, transport, bed, scripts = self.make_calibration()
